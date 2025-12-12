@@ -1,0 +1,766 @@
+import 'package:flutter/material.dart';
+import 'dart:ui';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:visiting_card/features%20screen/update_pin.dart';
+import 'package:visiting_card/profile/web_map.dart';
+import 'package:visiting_card/services/location_service.dart'; // API Logic ke liye
+
+// Main Profile
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final LocationService _locationService = LocationService(); //.................
+  bool _isUpdating = false; // Loading dikhane ke liye
+  // Set all toggles to OFF by default (as per your request)
+  bool _isDarkModeEnabled = false;
+  bool _areNotificationsEnabled = false; // Changed to false
+  bool _areEmailAlertsEnabled = false; // Changed to false
+
+  // State for editable fields
+  bool _isEditing = false;
+  late TextEditingController _nameController;
+  late TextEditingController _designationController;
+  late TextEditingController _companyController;
+  late TextEditingController _phoneController;
+  late TextEditingController _emailController;
+  late TextEditingController _addressController;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeControllers();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      // We keep the AppBar hidden to match the provided design's layout
+      appBar: AppBar(
+        title: const Text(
+          'Profile',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: Colors.black87,
+          ),
+        ),
+        automaticallyImplyLeading: false,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7.0),
+            child: IconButton(
+              icon: FaIcon(
+                FontAwesomeIcons.gear,
+                color: Colors.black87,
+                size: 20,
+              ),
+              onPressed: () {},
+            ),
+          ),
+        ],
+        // toolbarHeight: 10,
+        flexibleSpace: ClipRRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 20),
+            child: Container(color: Colors.white.withOpacity(0.1)),
+          ),
+        ),
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        elevation: 0.1,
+      ),
+      backgroundColor: Colors.white,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(15.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // User Profile Card
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFFFFDB1D), width: 1.1),
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFFFFFCF4),
+                    Color(0xFFFDE4BB),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  stops: [0.2, 1.0],
+                ),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1), // 👈 Shadow color
+                    offset: Offset(1, 1), // 👈 Shadow position (x, y)
+                    blurRadius: 3, // 👈 Shadow softness
+                    spreadRadius: 2, // 👈 Shadow spread
+                  ),
+                ],
+              ),
+              // elevation: 2,
+              // shape: RoundedRectangleBorder(
+              //   borderRadius: BorderRadius.circular(20),
+              // ),
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 60,
+                          height: 60,
+                          decoration: BoxDecoration(
+                            color: Color(0xFFFFDB1D),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.person,
+                            color: Colors.black87,
+                            size: 50,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _isEditing
+                                  ? _buildEditableTextField(
+                                      _nameController, 'Your Full Name')
+                                  : Text(
+                                      _nameController.text,
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.black87,
+                                      ),
+                                    ),
+                              const SizedBox(height: 2),
+                              _isEditing
+                                  ? _buildEditableTextField(
+                                      _designationController,
+                                      'Your Designation')
+                                  : Text(
+                                      _designationController
+                                          .text, // Example Data
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        color: Colors.grey[700],
+                                      ),
+                                    ),
+                              const SizedBox(height: 2),
+                              _isEditing
+                                  ? _buildEditableTextField(
+                                      _companyController, 'Company Name')
+                                  : Text(
+                                      _companyController.text, // Example Data
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.yellow[800],
+                                      ),
+                                    ),
+                            ],
+                          ),
+                        ),
+                        // **EDIT BUTTON (Functionality updated for navigation)**
+                        InkWell(
+                          onTap: () {
+                            setState(() {
+                              if (_isEditing) {
+                                // Save logic can be added here
+                              }
+                              _isEditing = !_isEditing;
+                            });
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: _isEditing
+                                  ? Colors.green[50]
+                                  : Colors.yellow[50],
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                  color: _isEditing
+                                      ? Colors.green.shade700
+                                      : Colors.yellow.shade700),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(_isEditing ? Icons.save : Icons.edit,
+                                    size: 18,
+                                    color: _isEditing
+                                        ? Colors.green[700]
+                                        : Colors.yellow[700]),
+                                const SizedBox(width: 4),
+                                Text(
+                                  _isEditing ? 'Save' : 'Edit',
+                                  style: TextStyle(
+                                      color: _isEditing
+                                          ? Colors.green[700]
+                                          : Colors.yellow[700],
+                                      fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8.0),
+                    Divider(color: Colors.yellow[700]),
+                    const SizedBox(height: 8.0),
+                    _buildContactRow(
+                      icon: Icons.phone,
+                      isEditing: _isEditing,
+                      controller: _phoneController,
+                      hintText: '+91 98765 43210',
+                      onTap: _isEditing
+                          ? null
+                          : () {
+                              // Action: Call or open dialer
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content:
+                                        Text('Phone number action initiated!')),
+                              );
+                            },
+                    ),
+                    const SizedBox(height: 5),
+                    _buildContactRow(
+                      icon: Icons.email,
+                      isEditing: _isEditing,
+                      controller: _emailController,
+                      hintText: 'example@business.com',
+                      onTap: _isEditing
+                          ? null
+                          : () {
+                              // Action: Open email app
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Email action initiated!')),
+                              );
+                            },
+                    ),
+                    const SizedBox(height: 5),
+                    _buildContactRow(
+                      icon: Icons.business_center,
+                      isEditing: _isEditing,
+                      controller: _addressController,
+                      hintText: 'Business Name & Address Line 1',
+                      onTap: _isEditing
+                          ? null
+                          : () {
+                              // Action: View detailed business info
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'Business info action initiated!')),
+                              );
+                            },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 15),
+
+            // Manage Location & View Enquiries
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child:// ... inside your build method ...
+
+                  _buildFeatureCard(
+                    icon: Icons.location_on_outlined,
+                    title: 'Set Web Location',
+                    subtitle: _isUpdating ? 'Updating website...' : 'Tap to sync with website',
+                    onTap: () async {
+                      // 1. Map Screen open karo
+                      final result = await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AdvancedMapPicker(),
+                        ),
+                      );
+
+                      // 2. Agar location select hui hai
+                      if (result != null) {
+                        double lat = result['lat'];
+                        double lng = result['lng'];
+
+                        setState(() {
+                          _isUpdating = true; // Loading Spinner Start
+                        });
+
+                        // --- 🔴 IMPORTANT: Yahan apne Real IDs dalein ---
+                        // Login API se jo user_id aur card_id mila tha, wo yahan use karein.
+                        // Abhi testing ke liye main 1 aur 101 daal raha hoon.
+                        int myUserId = 13;
+                        int myCardId = 20;
+
+                        // 3. Updated API Function Call karein
+                        bool success = await _locationService.updateCardLocation(
+                          userId: myUserId,
+                          cardId: myCardId,
+                          lat: lat,
+                          lng: lng,
+                        );
+
+                        setState(() {
+                          _isUpdating = false; // Loading Spinner Stop
+                        });
+
+                        // 4. Result dikhayein
+                        if (mounted) {
+                          if (success) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('✅ Location Updated Successfully!'),
+                                backgroundColor: Colors.green,
+                              ),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('❌ Update Failed. Check ID or Internet.'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        }
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 15),
+
+            // Settings Section
+            const Text(
+              'Settings',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 2),
+            const SizedBox(height: 10),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              //color: Colors.white,
+              padding: const EdgeInsets.all(0.0),
+              decoration: BoxDecoration(
+                color: Color(0xFFFFFCF4),
+                borderRadius: BorderRadius.circular(20.0),
+                border: Border.all(color: const Color(0xFFFFDB1D), width: 1.1),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.grey.withOpacity(0.2),
+                    spreadRadius: 2,
+                    blurRadius: 3,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8.0),
+                child: Column(
+                  children: [
+                    _buildSettingsItem(
+                      icon: Icons.lock,
+                      title: 'Change PIN',
+                      subtitle: 'Update security PIN',
+                      trailing: ElevatedButton(
+                        onPressed: () {
+                          Navigator.of(context, rootNavigator: false)
+                              .pushReplacement(
+                            MaterialPageRoute(
+                              builder: (context) => ChangePinScreen(),
+                            ),
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.yellow[100],
+                          foregroundColor: Colors.yellow[700],
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            side: BorderSide(color: Colors.yellow.shade700),
+                          ),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                        ),
+                        child: const Text('Change'),
+                      ),
+                    ),
+                    _buildSettingsToggleItem(
+                      icon: Icons.dark_mode,
+                      title: 'Dark Mode',
+                      subtitle: 'Toggle app theme',
+                      value: _isDarkModeEnabled,
+                      onChanged: (bool value) {
+                        setState(() {
+                          _isDarkModeEnabled = value;
+                          // **Functionality:** Implement actual dark/light theme switch here
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                                content: Text(
+                                    'Dark Mode ${value ? 'enabled' : 'disabled'}')),
+                          );
+                        });
+                      },
+                    ),
+                    _buildSettingsToggleItem(
+                      icon: Icons.notifications,
+                      title: 'Notifications',
+                      subtitle: 'Push notifications',
+                      value: _areNotificationsEnabled, // Defaults to FALSE
+                      onChanged: (bool value) {
+                        setState(() {
+                          _areNotificationsEnabled = value;
+                          // **Functionality:** Update user notification preferences in the backend/local storage
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                                content: Text(
+                                    'Notifications ${value ? 'enabled' : 'disabled'}')),
+                          );
+                        });
+                      },
+                      activeColor: Colors.yellow[700],
+                      inactiveTrackColor: Colors.grey[300],
+                    ),
+                    _buildSettingsToggleItem(
+                      icon: Icons.email,
+                      title: 'Email Alerts',
+                      subtitle: 'Email notifications',
+                      value: _areEmailAlertsEnabled, // Defaults to FALSE
+                      onChanged: (bool value) {
+                        setState(() {
+                          _areEmailAlertsEnabled = value;
+                          // **Functionality:** Update user email alert preferences in the backend/local storage
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                                content: Text(
+                                    'Email Alerts ${value ? 'enabled' : 'disabled'}')),
+                          );
+                        });
+                      },
+                      activeColor: Colors.yellow[700],
+                      inactiveTrackColor: Colors.grey[300],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 30),
+
+            // LOGOUT BUTTON Functionality
+            Center(
+              child: SizedBox(
+                width:
+                    MediaQuery.of(context).size.width * 1.0, // Responsive width
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pushReplacementNamed(context, '/login');
+                    // **Functionality:** Implement actual logout logic
+                    // 1. Clear user session/tokens (e.g., SharedPreferences, secure storage)
+                    // 2. Navigate back to the Login/Splash screen
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('LogOut...')),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Color(0xCAFFFCF4),
+                    foregroundColor: Colors.red[700],
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(color: Colors.red.shade700, width: 1),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.logout_rounded, color: Colors.red[700]),
+                      const SizedBox(width: 5),
+                      Text(
+                        'LogOut',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.red[700],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Initialize controllers with default text
+  void _initializeControllers() {
+    _nameController = TextEditingController(text: 'Your Full Name');
+    _designationController = TextEditingController(text: 'Your Designation');
+    _companyController = TextEditingController(text: 'Devexa Solution');
+    _phoneController = TextEditingController(text: '+91 98765 43210');
+    _emailController = TextEditingController(text: 'example@business.com');
+    _addressController =
+        TextEditingController(text: 'Business Name & Address Line 1');
+  }
+
+  @override
+  void dispose() {
+    // Dispose controllers to free up resources
+    _nameController.dispose();
+    _designationController.dispose();
+    _companyController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
+    _addressController.dispose();
+    super.dispose();
+  }
+
+  // Helper for text fields in the main card
+  Widget _buildEditableTextField(
+      TextEditingController controller, String hintText) {
+    return SizedBox(
+      height: 24, // Constrain height to prevent layout jumps
+      child: TextField(
+        controller: controller,
+        style: const TextStyle(
+            fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+        decoration: InputDecoration(
+          isDense: true,
+          contentPadding: EdgeInsets.zero,
+          hintText: hintText,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: Colors.black54)),
+        ),
+      ),
+    );
+  }
+
+  // Helper Widgets (Unchanged from previous response, still used for structure)
+  Widget _buildContactRow(
+      {required IconData icon,
+      VoidCallback? onTap,
+      bool isEditing = false,
+      TextEditingController? controller,
+      String hintText = ''}) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4.0),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: Colors.grey[600]),
+            const SizedBox(width: 12),
+            Expanded(
+              child: isEditing && controller != null
+                  ? TextField(
+                      controller: controller,
+                      style: TextStyle(fontSize: 15, color: Colors.grey[800]),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                        hintText: hintText,
+                        border: InputBorder.none,
+                      ),
+                    )
+                  : Text(controller?.text ?? hintText,
+                      style: TextStyle(fontSize: 15, color: Colors.grey[800])),
+            )
+          ],
+        ),
+      ),
+    );
+  }
+
+// row helper widget text & icons
+  Widget _buildFeatureCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 150,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20.0),
+          border: Border.all(color: const Color(0xFFFFDB1D), width: 1.1),
+          color: Colors.white,
+          // gradient: const LinearGradient(
+          //   colors: [
+          //     Color(0xFFFFFCF4),
+          //     Color(0xFFFDE4BB),
+          //   ],
+          //   begin: Alignment.topLeft,
+          //   end: Alignment.bottomRight,
+          //   stops: [0.2, 1.0],
+          // ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.grey.withOpacity(0.2),
+              spreadRadius: 3,
+              blurRadius: 4,
+              offset: const Offset(1, 1),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(15.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Color(0xFFFFDB1D),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: Colors.black54, size: 25.0),
+              ),
+              const SizedBox(height: 8.0),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey[600],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettingsItem({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    Widget? trailing,
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+        child: Row(
+          children: [
+            Icon(icon, size: 24, color: Colors.grey[700]),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.grey[600],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (trailing != null) trailing,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettingsToggleItem({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    Color? activeColor,
+    Color? inactiveTrackColor,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+      child: Row(
+        children: [
+          Icon(icon, size: 24, color: Colors.grey[700]),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.grey[600],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: value,
+            onChanged: onChanged,
+            activeThumbColor: activeColor ?? Colors.yellow[700],
+            inactiveTrackColor: inactiveTrackColor ?? Colors.grey[300],
+          ),
+        ],
+      ),
+    );
+  }
+}

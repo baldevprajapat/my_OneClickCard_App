@@ -1,0 +1,119 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'dart:io'; // 👈 Ye import zaroori hai
+import 'package:flutter/material.dart';
+import 'package:visiting_card/features%20screen/Setpin_screen.dart';
+import 'package:visiting_card/features%20screen/card_profile_Form.dart';
+import 'package:visiting_card/features%20screen/loginScreen.dart';
+import 'package:visiting_card/pinScreen/pin_enter_screen.dart';
+import 'package:visiting_card/screens/splash_screen.dart';
+import 'package:visiting_card/screens/home_screen.dart';  // easy localization
+import 'package:flutter/services.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:provider/provider.dart'; // <-- NEW: Add this
+//import 'package:google_fonts/google_fonts.dart';
+
+void main() async {
+  // 👇 STEP 1: Ye line add karo (Sabse pehli line honi chahiye bypass)
+  HttpOverrides.global = MyHttpOverrides();
+
+  WidgetsFlutterBinding.ensureInitialized();
+  await EasyLocalization.ensureInitialized(); // 👈 Init karein
+  // स्टेटस बार को ट्रांसपेरेंट बनाने के लिए
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+  ));
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  runApp(
+    EasyLocalization(
+      supportedLocales:[Locale('en'), Locale('hi')], // 👈 Languages
+      fallbackLocale: Locale('en'),
+      path: 'assets/translations', // 👈 Path
+      child: const Visiting_Card(),
+       )
+
+  );
+
+}
+
+class Visiting_Card extends StatefulWidget {
+  const Visiting_Card({super.key});
+
+  @override
+  State<Visiting_Card> createState() => _Visiting_CardState();
+}
+
+class _Visiting_CardState extends State<Visiting_Card> {
+      ThemeMode _themeMode = ThemeMode.light; // 👈 Default Light
+
+      void _toggleTheme(bool isDark) {
+        setState(() {
+          _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
+        });
+      }
+
+      @override
+  Widget build(BuildContext context) {
+        // CHANGE 2: MaterialApp को Consumer में लपेटें
+        // इससे जैसे ही भाषा बदलेगी, पूरा MaterialApp रिफ्रेश हो जाएगा
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: context.localizationDelegates, // 👈 Ye 3 line important hai
+          supportedLocales: context.supportedLocales,
+          locale: context.locale,
+          color: Colors.white,
+          //themeMode: ThemeMode.system,
+          title: 'Visiting Card',
+          theme: ThemeData(
+            //fontFamily: GoogleFonts.roboto().fontFamily,
+            splashFactory: NoSplash.splashFactory,
+            // ripple effect disable
+            highlightColor: Colors.transparent,
+            // long press to remove highlight
+            splashColor: Colors.transparent,
+            // tap splash remove
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.white),
+            useMaterial3: true,
+            brightness: Brightness.light,
+            scaffoldBackgroundColor: Colors.white,
+            appBarTheme: AppBarTheme(
+              surfaceTintColor: Colors
+                  .transparent, // <-- ye important hai
+            ),
+          ),
+          darkTheme: ThemeData(
+            brightness: Brightness.dark,
+            primarySwatch: Colors.yellow,
+            scaffoldBackgroundColor: Colors.black,
+          ),
+          themeMode: _themeMode,
+          // 👈 ये important है
+          // Default Screen (jab app open ho)
+          home: const SplashScreen(),
+          // Splash Screen
+          // initialRoute: '/'
+
+          // // Routes (screen mapping)
+          routes: {
+            '/login': (context) => const LoginScreen(),
+            '/setpin': (context) => CreatePinScreen(),
+            '/enter_pin': (context) => const PinEnterScreen(),
+            '/create_pin': (context) => const CreatePinScreen(),
+            '/form': (context) => const CompleteProfileScreen(),
+            '/home': (context) => HomeScreen(),
+            // '/enquiry': (context) => EnquiryScreen(),
+          },
+        );
+  }
+}
+//...........................security bypass
+class MyHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    return super.createHttpClient(context)
+      ..badCertificateCallback = (X509Certificate cert, String host, int port) => true;
+  }
+}
+
+
