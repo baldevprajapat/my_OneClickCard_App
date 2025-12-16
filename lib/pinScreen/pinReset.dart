@@ -69,7 +69,7 @@ class _ForgotPinFlowState extends State<ForgotPinFlow> {
       _isLoading = false;
       if (success) {
         _currentStep = 1;
-        _message = 'OTP sent successfully (Demo OTP: 1234)';
+        _message = 'OTP sent successfully (Demo OTP: 123456)';
       } else {
         _message = 'Failed to send OTP. Try again.';
       }
@@ -248,7 +248,7 @@ class _ForgotPinFlowState extends State<ForgotPinFlow> {
         break;
       case 1:
         title = 'Enter OTP';
-        subtitle = 'Code has been sent to ${_mobileController.text}.';
+          subtitle = 'Code has been sent to ${_mobileController.text}.';
         icon = Icons.sms_rounded;
         break;
       case 2:
@@ -313,13 +313,13 @@ class _ForgotPinFlowState extends State<ForgotPinFlow> {
       controller: _otpController,
       keyboardType: TextInputType.number,
       textAlign: TextAlign.start,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
-      decoration: _buildInputDecoration('4-Digit OTP', Icons.sms_rounded).copyWith(
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+      decoration: _buildInputDecoration('6-Digit OTP', Icons.sms_rounded).copyWith(
         contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
       ),
       validator: (value) {
-        if (value == null || value.length != 4) {
-          return 'Please enter the 4-digit OTP';
+        if (value == null || value.length != 6) {
+          return 'Please enter the 6-digit OTP';
         }
         return null;
       },

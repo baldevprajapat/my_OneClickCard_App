@@ -4,7 +4,7 @@ import 'dart:async';
 // (डेमो उद्देश्यों के लिए। वास्तविक ऐप में, इसे वास्तविक API से बदला जाएगा।)
 class OtpService {
   // डेमो के लिए एक हार्डकोडेड OTP
-  static const String _demoOtp = '1234';
+  static const String _demoOtp = '123456';
 
   // --- 1. OTP भेजें (Simulate) ---
   Future<bool> sendOtp(String mobileNumber) async {

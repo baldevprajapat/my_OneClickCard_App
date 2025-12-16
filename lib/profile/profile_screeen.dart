@@ -285,7 +285,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   _buildFeatureCard(
                     icon: Icons.location_on_outlined,
-                    title: 'Set Web Location',
+                    title: 'Update Your Location',
                     subtitle: _isUpdating ? 'Updating website...' : 'Tap to sync with website',
                     onTap: () async {
                       // 1. Map Screen open karo

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:visiting_card/cards/card_preview_file.dart';
-import 'package:visiting_card/cards/edit_card_form.dart';
 import 'dart:ui';
+// Make sure this import path matches your project structure
+import 'package:visiting_card/cards/card_preview_file.dart';
 import 'package:visiting_card/cards/plan_selection_dialog.dart';
 import 'package:visiting_card/cards/qr_code_screen.dart';
+import 'package:visiting_card/features%20screen/card_profile_Form.dart';
 
 
 // --- 1. डेटा मॉडल (DATA MODEL) ---
@@ -12,7 +13,7 @@ import 'package:visiting_card/cards/qr_code_screen.dart';
 /// कार्ड में प्रदर्शित होने वाले डेटा को रखने के लिए मॉडल क्लास
 class CardData {
   final String title;
-  final String tag1;
+  final String tag1; // Isko hum empty chhod denge taaki "Modern" na dikhe
   final String tag2;
   final int views;
   final int shares;
@@ -60,6 +61,9 @@ class CardItemWidget extends StatelessWidget {
 
   // टैग (Badge/Tag) विजेट बनाने के लिए एक सहायक फ़ंक्शन
   Widget _buildTag(String text, {required Color backgroundColor, required Color textColor}) {
+    // ✨ Logic: Agar text empty hai, toh tag mat dikhao ("Modern" remove karne ke liye)
+    if (text.isEmpty) return const SizedBox.shrink();
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       margin: const EdgeInsets.only(right: 8),
@@ -79,6 +83,7 @@ class CardItemWidget extends StatelessWidget {
   }
 
   // आँकड़े (Stats) विजेट बनाने के लिए एक सहायक फ़ंक्शन
+
   Widget _buildState(IconData icon, String value, String label, {VoidCallback? onTap}) {
     return Column(
       children: [
@@ -114,7 +119,7 @@ class CardItemWidget extends StatelessWidget {
           SnackBar(content: Text('QR Code for ${card.title} tapped!')),
         );
         // भविष्य में यहां QR कोड दिखाने वाला डायलॉग/पॉपअप दिखाया जा सकता है
-       // showDialog(context: context, builder: (_) => QrPopupWidget());
+        // showDialog(context: context, builder: (_) => QrPopupWidget());
       },
       child: _buildState(FontAwesomeIcons.qrcode, '', 'QR Code'),
     );
@@ -125,9 +130,6 @@ class CardItemWidget extends StatelessWidget {
     // मुख्य एक्सेंट रंग (Gold/Yellow)
     const accentColor = Color(0xFFFDD835); // थोड़ा गहरा पीला
 
-    // कार्ड के लिए रंग
-    final tag1Color = card.isPremium ? Colors.black : Colors.black;
-    final tag2Color = card.isPremium ? accentColor :  Color(0x2F3546FD);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 20.0),
@@ -169,7 +171,7 @@ class CardItemWidget extends StatelessWidget {
                       children: [
                         // card title
                         Text(
-                          card.title,
+                          card.title, // Yahan Ab Real Name aur Job aayega
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -181,16 +183,9 @@ class CardItemWidget extends StatelessWidget {
                         // टैग्स/बैज
                         Row(
                           children: [
-                            _buildTag(
-                              card.tag1,
-                              backgroundColor: tag1Color,
-                              textColor: Colors.white,
-                            ),
-                            _buildTag(
-                              card.tag2,
-                              backgroundColor: tag2Color,
-                              textColor: card.isPremium ? Colors.black : Colors.black87,
-                            ),
+                            // ✨ Tag 1 (Modern) ko hum empty pass karenge niche logic mein
+                            _buildTag(card.tag1, backgroundColor: Colors.black, textColor: Colors.white),
+                            _buildTag(card.tag2, backgroundColor: accentColor, textColor: Colors.black),
                           ],
                         ),
                       ],
@@ -201,14 +196,10 @@ class CardItemWidget extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.edit, size: 20, color: Colors.grey), // Edit action removed as per request
-                        onPressed: () {
-                          showDialog(
-                            context: context,
-                            builder: (context) => EditCardDialog(),
-                          );
-
-                        },
+                        icon: const Icon(Icons.edit, size: 20, color: Colors.grey),
+                        // ✨ UPDATE 1: Logic ko parent (MyCardsScreen) main move kiya hai.
+                        // Yahan sirf callback call karenge.
+                        onPressed: onEdit,
                         tooltip: 'Edit Card',
                       ),
                       IconButton(
@@ -223,23 +214,18 @@ class CardItemWidget extends StatelessWidget {
 
               const Divider(height: 24, thickness: 1, color: Color(0xFFF5F5F5)),
 
-              // --- मध्य भाग (Stats Section) ---
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // व्यूज
-                    _buildState(FontAwesomeIcons.eye, card.views.toString(), 'Views'),
-                    // शेयर्स
-                    _buildState(FontAwesomeIcons.shareNodes, card.shares.toString(), 'Shares'),
-                    // क्यूआर कोड
-                    _buildQrCodeState(context),
-                  ],
-                ),
+              // --- Center (Stats Section) ---...........................
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _buildState(FontAwesomeIcons.eye, card.views.toString(), 'Views'),
+                  _buildState(FontAwesomeIcons.shareNodes, card.shares.toString(), 'Shares'),
+                  const Icon(FontAwesomeIcons.qrcode, size: 16),
+                ],
               ),
 
               const SizedBox(height: 12),
+              //......................................
 
               // Last Viewed
               Text(
@@ -256,30 +242,8 @@ class CardItemWidget extends StatelessWidget {
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const CardPreviewPopup()),
-                        );
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          showGeneralDialog(
-                            context: context,
-                            barrierColor: Colors.black.withOpacity(0.2),
-                            barrierDismissible: true,
-                            transitionDuration: const Duration(milliseconds: 300),
-                            pageBuilder: (context, anim1, anim2) {
-                              return const CardPreviewPopup();
-                            },
-                            transitionBuilder: (context, anim1, anim2, child) {
-                              return FadeTransition(
-                                opacity: anim1,
-                                child: ScaleTransition(
-                                  scale: CurvedAnimation(parent: anim1, curve: Curves.easeOutBack),
-                                  child: child,
-                                ),
-                              );
-                            },
-                          );
-                        });
+                        // ✨ CHANGE 2: Pehle Parent function call kiya (Taaki views update hon)
+                        onPreview();
                       },
                       icon: const Icon(FontAwesomeIcons.arrowsToEye, size: 20, color: Colors.black87),
                       label: const Text('Preview', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
@@ -332,58 +296,47 @@ class MyCardsScreen extends StatefulWidget {
 class _MyCardsScreenState extends State<MyCardsScreen> {
   // demo cards, Stateful Class में mutable बनाया गया है
   List<CardData> cards = [
-    CardData(
-      title: 'John Doe - Business',
-      tag1: 'Modern',
-      tag2: 'Premium',
-      views: 245,
-      shares: 18,
-      lastViewed: '2 hours ago',
-      isPremium: true,
-    ),
-    CardData(
-      title: 'John Doe - Personal',
-      tag1: 'Minimal',
-      tag2: 'Basic',
-      views: 89,
-      shares: 5,
-      lastViewed: '1 day ago',
-      isPremium: false,
-    ),
+    CardData(title: 'Demo User - Developer', tag1: '', tag2: 'Premium', views: 50, shares: 2, lastViewed: 'Today', isPremium: true),
   ];
 
   // --- 1. नया कार्ड लिस्ट में जोड़ने के लिए फ़ंक्शन
-  void _addNewCard({
-    required String title,
-    required String tag1,
-    required String tag2,
-    required bool isPremium,
-  }) {
-    final newCard = CardData(
-      title: title,
-      tag1: tag1,
-      tag2: tag2,
-      views: 0,
-      shares: 0,
-      lastViewed: 'Just now',
-      isPremium: isPremium,
-    );
+  // ✨ FUNCTION 1: Naya Card Add karne ka logic (Form se Map aayega)
+  void _addNewCard(Map<String, dynamic> formData) {
     setState(() {
-      cards.insert(0, newCard); // <<-- लिस्ट में सबसे ऊपर नया कार्ड जोड़ें
+      // Form ke data se CardData object banao
+      final newCard = CardData(
+        // Title format: "Name - Job Title"
+        title: '${formData['fullName']} - ${formData['jobTitle']}',
+        tag1: '', // ✨ "Modern" hatane ke liye empty string
+        tag2: formData['isPremium'] == true ? 'Premium' : 'Basic',
+        views: 0,
+        shares: 0,
+        lastViewed: 'Just now',
+        isPremium: formData['isPremium'] ?? false,
+      );
+
+      // List ke top par add karo
+      cards.insert(0, newCard); // insert call here
     });
-    _showActionSnackbar('New Card Created', title);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Card Created for ${formData['fullName']}')),
+    );
   }
-  // _MyCardsScreenState के अंदर
+
+  // ✨ FUNCTION 2: Create Dialog ab Direct Screen kholega
   void _showCreateNewCardDialog() {
-    // showDialog() Flutter का एक फंक्शन है जो स्क्रीन पर एक मॉडल डायलॉग दिखाता है।
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        // PlanSelectionDialog को यहाँ पर कॉल किया गया है।
-        return PlanSelectionDialog(
-          onCardCreated: _addNewCard, // <<-- मुख्य बदलाव
-        );
-      },
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CompleteProfileScreen(
+          isFullAccess: true, // Maan lo user premium hai
+          // ✨ Yahan hum function pass kar rahe hain jo data wapas layega
+          onCardCreated: (Map<String, dynamic> data) {
+            _addNewCard(data);
+          },
+        ),
+      ),
     );
   }
 
@@ -424,20 +377,7 @@ class _MyCardsScreenState extends State<MyCardsScreen> {
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
         elevation: 0.1,
-        //backgroundColor: Colors.white,
-        //elevation: 1,
         automaticallyImplyLeading: false, // बैक बटन हटाएँ अगर जरूरत न हो
-        // actions: [
-        //   // टॉप राइट में एडिट आइकन (पेंसिल)
-        //   IconButton(
-        //     icon: const Icon(Icons.edit, color: Colors.black54),
-        //     onPressed: () {
-        //       // AppBar Edit Action
-        //       _showActionSnackbar('AppBar Edit', 'List');
-        //     },
-        //   ),
-        //   const SizedBox(width: 8),
-        // ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -480,19 +420,126 @@ class _MyCardsScreenState extends State<MyCardsScreen> {
 
             const SizedBox(height: 20),
 
-            // List of Cards
-            ...cards.map((card) {
-              return CardItemWidget(
-                card: card,
-                // Delete & edit Logic
-                onEdit: () =>
-                    _showActionSnackbar('Edit Button', card.title),
-                onDelete: () => _deleteCard(card),
-                // other actions
-                onPreview: () => _showActionSnackbar('Preview Button', card.title),
-                onShare: () => _showActionSnackbar('Share Button', card.title),
-              );
-            }),
+            // --- ✨ UPDATE 2: List Rendering Logic ---
+            // List of Cards (Updated to use asMap().entries to get Index)
+            Column(
+              children: cards.asMap().entries.map((entry) {
+                int index = entry.key; // Card ka Index
+                CardData card = entry.value; // Card ka Data
+
+                return CardItemWidget(
+                  card: card,
+
+                  // Delete Logic
+                  onDelete: () => _deleteCard(card),
+
+                  // Other actions
+                  onShare: () {
+                    setState(() {
+                      // Hum card ko replace kar rahe hain updated shares ke saath
+                      cards[index] = CardData(
+                        title: card.title,
+                        tag1: card.tag1,
+                        tag2: card.tag2,
+                        views: card.views,
+
+                        // ✨ MAGIC LINE: Shares count +1 kar diya
+                        shares: card.shares + 1,
+
+                        lastViewed: card.lastViewed,
+                        isPremium: card.isPremium,
+                      );
+                    });
+                    // Optional: User ko dikhane ke liye ki share hua hai
+                    _showActionSnackbar('Shared', card.title);
+                  },
+
+                  onPreview: () {
+                    setState(() {
+                      // 1. Hum Card list ko update kar rahe hain
+                      cards[index] = CardData(
+                        title: card.title,
+                        tag1: card.tag1,
+                        tag2: card.tag2,
+
+                        // ✨ VIEW COUNT UPDATE:
+                        // Jo number abhi dikh raha hai (e.g. 50), usme +1 kar diya (e.g. 51)
+                        // Ye number automatically Eye Icon ke pass update ho jayega
+                        views: card.views + 1,
+
+                        shares: card.shares,
+                        lastViewed: 'Just now', // Time bhi update
+                        isPremium: card.isPremium,
+                      );
+                    });
+                    // 2. Ab Preview Screen open hogi
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const CardPreviewPopup()),
+                    );
+                    // Animation logic (Optional)
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      showGeneralDialog(
+                        context: context,
+                        barrierColor: Colors.black.withOpacity(0.2),
+                        barrierDismissible: true,
+                        transitionDuration: const Duration(milliseconds: 300),
+                        pageBuilder: (context, anim1, anim2) { return const CardPreviewPopup(); },
+                        transitionBuilder: (context, anim1, anim2, child) {
+                          return FadeTransition(opacity: anim1, child: ScaleTransition(scale: CurvedAnimation(parent: anim1, curve: Curves.easeOutBack), child: child));
+                        },
+                      );
+                    });
+                  },
+
+                  // ✨ EDIT LOGIC: Yahan hum Navigation aur Update handle karenge
+                  onEdit: () {
+                    // 1. Purana Data Prepare karein (For pre-filling form)
+                    String currentName = card.title.split(' - ')[0];
+                    String currentJob = card.title.split(' - ').length > 1 ? card.title.split(' - ')[1] : '';
+
+                    final Map<String, dynamic> dataToEdit = {
+                      'fullName': currentName,
+                      'jobTitle': currentJob,
+                      'business': 'My Business',
+                      'email': 'email@example.com',
+                      'mobile': '9876543210',
+                      // 'primaryColor': ... (Add other fields if available in CardData)
+                    };
+
+                    // 2. Form Open karein with Existing Data
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => CompleteProfileScreen(
+                          isFullAccess: true,
+
+                          // Param 1: Old Data bheja
+                          existingData: dataToEdit,
+
+                          // Param 2: Jab wapas aaye to List update karo
+                          onCardCreated: (updatedData) {
+                            setState(() {
+                              // Specific Index par card replace kar diya
+                              cards[index] = CardData(
+                                title: '${updatedData['fullName']} - ${updatedData['jobTitle']}',
+                                tag1: card.tag1,
+                                tag2: card.tag2,
+                                views: card.views,
+                                shares: card.shares,
+                                lastViewed: 'Just now',
+                                isPremium: card.isPremium,
+                              );
+                            });
+                            _showActionSnackbar('Updated', updatedData['fullName']);
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                );
+              }).toList(),
+            ),
           ],
         ),
       ),

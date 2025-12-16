@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'dart:io'; // 👈 Ye import zaroori hai
 import 'package:flutter/material.dart';
+import 'package:visiting_card/features%20screen/profile_form.dart';
 import 'package:visiting_card/features%20screen/Setpin_screen.dart';
 import 'package:visiting_card/features%20screen/card_profile_Form.dart';
 import 'package:visiting_card/features%20screen/loginScreen.dart';
@@ -100,7 +101,7 @@ class _Visiting_CardState extends State<Visiting_Card> {
             '/setpin': (context) => CreatePinScreen(),
             '/enter_pin': (context) => const PinEnterScreen(),
             '/create_pin': (context) => const CreatePinScreen(),
-            '/form': (context) => const CompleteProfileScreen(),
+            '/form': (context) => profileForm(),
             '/home': (context) => HomeScreen(),
             // '/enquiry': (context) => EnquiryScreen(),
           },
