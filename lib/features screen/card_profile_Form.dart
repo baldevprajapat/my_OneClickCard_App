@@ -3,9 +3,35 @@
 // import 'package:flutter/services.dart';
 // import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 // import 'package:image_picker/image_picker.dart';
+// import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 // import 'package:visiting_card/About%20&%20Services/about_group.dart';
 // import 'package:visiting_card/About%20&%20Services/content_preview_screen.dart';
 // import 'package:visiting_card/About%20&%20Services/service_group.dart';
+//
+// // --- 1. DATA MODEL FOR PLANS ---
+// class PlanModel {
+//   final String title;
+//   final String price;
+//   final String subPrice;
+//   final List<String> features;
+//   final Color primaryColor;
+//   final IconData icon;
+//   final Gradient? backgroundGradient;
+//   final bool isPopular;
+//   final String? badgeText;
+//
+//   PlanModel({
+//     required this.title,
+//     required this.price,
+//     this.subPrice = "",
+//     required this.features,
+//     required this.primaryColor,
+//     required this.icon,
+//     this.backgroundGradient,
+//     this.isPopular = false,
+//     this.badgeText,
+//   });
+// }
 //
 // class CompleteProfileScreen extends StatefulWidget {
 //   final bool isFullAccess;
@@ -26,12 +52,13 @@
 // class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 //   // --- WIZARD STATE ---
 //   int _currentStep = 0;
-//   final _step1FormKey = GlobalKey<FormState>();
-//   final _step2FormKey = GlobalKey<FormState>();
-//   // Step 3 doesn't strictly need a form key if we validate manually, but good practice
-//   // final _step3FormKey = GlobalKey<FormState>();
 //
-//   // --- CONTENT FORM STATE (For Step 3) ---
+//   // Form Keys for Validation
+//   final _step1FormKey = GlobalKey<FormState>(); // Personal
+//   final _step2FormKey = GlobalKey<FormState>(); // Business Details
+//   final _step3FormKey = GlobalKey<FormState>(); // Theme & Media (New)
+//
+//   // --- CONTENT FORM STATE (For Step 4) ---
 //   final List<AboutGroup> aboutGroups = [AboutGroup()];
 //   final List<ServiceGroup> serviceGroups = [ServiceGroup()];
 //
@@ -44,14 +71,14 @@
 //         .toList();
 //   }
 //
-//   // --- EXISTING VARIABLES ---
+//   // --- VARIABLES ---
 //   final ImagePicker _picker = ImagePicker();
 //   File? _businessLogo;
-//   // ✨ NEW: Owner Image Variable
 //   File? _ownerImage;
 //   List<XFile>? _galleryPhotos;
 //   File? _galleryVideo;
 //
+//   // Controllers
 //   final TextEditingController _fullNameController = TextEditingController();
 //   final TextEditingController _jobTitleController = TextEditingController();
 //   final TextEditingController _companyController = TextEditingController();
@@ -65,10 +92,7 @@
 //
 //   Color _primaryColor = Colors.black;
 //   Color _secondaryColor = const Color(0xFFFFD700);
-//   final List<Color> _cardColors = [
-//     Colors.white, Colors.black, const Color(0xFF1A237E), const Color(0xFFB71C1C),
-//     const Color(0xFF004D40), const Color(0xFFFFD700), const Color(0xFF6A1B9A), const Color(0xFFE65100),
-//   ];
+//
 //   bool _showSocialLinks = false;
 //
 //   @override
@@ -78,25 +102,25 @@
 //       final data = widget.existingData!;
 //       _fullNameController.text = data['fullName'] ?? '';
 //       _jobTitleController.text = data['jobTitle'] ?? '';
+//       _mobileController.text = data['mobile'] ?? '';
 //       _companyController.text = data['business'] ?? '';
 //       _taglineController.text = data['tagline'] ?? '';
 //       _emailController.text = data['email'] ?? '';
-//       if (widget.isFullAccess) {
-//         _mobileController.text = data['mobile'] ?? '';
-//         _addressController.text = data['address'] ?? '';
-//         _facebookController.text = data['facebook'] ?? '';
-//         _instagramController.text = data['instagram'] ?? '';
-//         _whatsappController.text = data['whatsapp'] ?? '';
-//         if (data['businessLogoPath'] != null) _businessLogo = File(data['businessLogoPath']);
-//         // Note: Re-populating dynamic about/service groups from existing data requires parsing logic
-//         // which isn't in the provided CardData model yet.
-//       }
+//       _addressController.text = data['address'] ?? '';
+//       _facebookController.text = data['facebook'] ?? '';
+//       _instagramController.text = data['instagram'] ?? '';
+//       _whatsappController.text = data['whatsapp'] ?? '';
+//
+//       if (data['businessLogoPath'] != null) _businessLogo = File(data['businessLogoPath']);
+//       if (data['ownerImagePath'] != null) _ownerImage = File(data['ownerImagePath']);
+//
+//       if (data['primaryColor'] != null) _primaryColor = Color(int.parse(data['primaryColor']));
+//       if (data['secondaryColor'] != null) _secondaryColor = Color(int.parse(data['secondaryColor']));
 //     }
 //   }
 //
 //   @override
 //   void dispose() {
-//     // Dispose content group controllers
 //     for (var g in aboutGroups) g.dispose();
 //     for (var g in serviceGroups) g.dispose();
 //
@@ -113,30 +137,21 @@
 //     super.dispose();
 //   }
 //
-//   // ... (Keep existing helper methods: _pickbusinessLogo, _pickCardPhotos, _pickCardVideo) ...
-//
-//
-//   // 1. business logo Photo
+//   // --- PICKER FUNCTIONS ---
 //   Future<void> _pickbusinessLogo() async {
 //     try {
 //       final XFile? pickedFile = await _picker.pickImage(source: ImageSource.gallery);
 //       if (pickedFile != null) setState(() => _businessLogo = File(pickedFile.path));
-//     } catch (e) {
-//       debugPrint('Error: $e');
-//     }
+//     } catch (e) { debugPrint('Error: $e'); }
 //   }
 //
-//   //Owner Image Picker Function
 //   Future<void> _pickOwnerImage() async {
 //     try {
 //       final XFile? pickedFile = await _picker.pickImage(source: ImageSource.gallery);
 //       if (pickedFile != null) setState(() => _ownerImage = File(pickedFile.path));
-//     } catch (e) {
-//       debugPrint('Error: $e');
-//     }
+//     } catch (e) { debugPrint('Error: $e'); }
 //   }
 //
-//   // 2. Multiple Photos Picker (Gallery)
 //   Future<void> _pickCardPhotos() async {
 //     try {
 //       final List<XFile> images = await _picker.pickMultiImage();
@@ -144,12 +159,9 @@
 //         setState(() => _galleryPhotos = images);
 //         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${images.length} Photos Selected')));
 //       }
-//     } catch (e) {
-//       debugPrint('Error: $e');
-//     }
+//     } catch (e) { debugPrint('Error: $e'); }
 //   }
 //
-//   // 3. Video Picker (Gallery)
 //   Future<void> _pickCardVideo() async {
 //     try {
 //       final XFile? video = await _picker.pickVideo(source: ImageSource.gallery);
@@ -157,65 +169,69 @@
 //         setState(() => _galleryVideo = File(video.path));
 //         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Video Selected Successfully')));
 //       }
-//     } catch (e) {
-//       debugPrint('Error: $e');
-//     }
+//     } catch (e) { debugPrint('Error: $e'); }
 //   }
 //
-//   // --- SUBMIT FORM FUNCTION (UPDATED) ---
-//   void _submitForm() {
-//     if (_step2FormKey.currentState!.validate()) {
+//   // --- FINAL SUBMIT FUNCTION ---
+//   void _finalSubmit(PlanModel selectedPlan) {
+//     // 1. Gather Content Data
+//     final aboutData = aboutGroups
+//         .map((g) => {
+//       "heading": g.headingController.text.trim(),
+//       "content": g.contentController.text.trim(),
+//     })
+//         .where((g) => (g["heading"] as String).isNotEmpty || (g["content"] as String).isNotEmpty)
+//         .toList();
 //
-//       // About Data (String only, so usually safe, but adding cast is safer)
-//       final aboutData = aboutGroups
-//           .map((g) => {
-//         "heading": g.headingController.text.trim(),
-//         "content": g.contentController.text.trim(),
-//       })
-//           .where((g) => (g["heading"] as String).isNotEmpty || (g["content"] as String).isNotEmpty)
-//           .toList();
+//     final servicesData = serviceGroups
+//         .map((g) => {
+//       "heading": g.headingController.text.trim(),
+//       "items": _toList(g.itemsController.text),
+//     })
+//         .where((g) => (g["heading"] as String).isNotEmpty)
+//         .toList();
 //
-//       // Services Data (Mixed String & List, requires casting!)
-//       final servicesData = serviceGroups
-//           .map((g) => {
-//         "heading": g.headingController.text.trim(),
-//         "items": _toList(g.itemsController.text),
-//       })
-//       // ✨ FIX: (g["heading"] as String) likha taaki dart ko pata chale ye String hai
-//           .where((g) => (g["heading"] as String).isNotEmpty)
-//           .toList();
+//     // 2. Determine Plan Details
+//     bool isPremium = selectedPlan.title != 'Basic';
+//     String tag1 = selectedPlan.title;
+//     String tag2 = selectedPlan.isPopular ? "Popular" : "";
 //
-//       final profileData = {
-//         'fullName': _fullNameController.text,
-//         'jobTitle': _jobTitleController.text,
-//         'business': _companyController.text,
-//         'tagline': _taglineController.text,
-//         'email': _emailController.text,
-//         'businessLogoPath': _businessLogo?.path,
-//         // ✨ NEW: Save Owner Image Path
-//         'ownerImagePath': _ownerImage?.path,
-//         'isPremium': widget.isFullAccess,
-//         if (widget.isFullAccess) ...{
-//           'mobile': _mobileController.text,
-//           'address': _addressController.text,
-//           'primaryColor': _primaryColor.value.toString(),
-//           'secondaryColor': _secondaryColor.value.toString(),
-//           'galleryImages': _galleryPhotos?.map((e) => e.path).toList(),
-//           'videoPath': _galleryVideo?.path,
-//           'facebook': _facebookController.text,
-//           'instagram': _instagramController.text,
-//           'whatsapp': _whatsappController.text,
-//           'aboutGroups': aboutData,
-//           'serviceGroups': servicesData,
-//         }
-//       };
+//     // 3. Prepare Final Data Map
+//     final profileData = {
+//       'cardTitle': "My Business Card (${selectedPlan.title})",
+//       'tag1': tag1,
+//       'tag2': tag2,
+//       'isPremium': isPremium,
+//       // Step 1: Personal
+//       'fullName': _fullNameController.text,
+//       'jobTitle': _jobTitleController.text,
+//       'mobile': _mobileController.text,
+//       'ownerImagePath': _ownerImage?.path,
+//       // Step 2: Business
+//       'business': _companyController.text,
+//       'tagline': _taglineController.text,
+//       'email': _emailController.text,
+//       'address': _addressController.text,
+//       'businessLogoPath': _businessLogo?.path,
+//       // Step 3: Theme & Media
+//       'primaryColor': _primaryColor.value.toString(),
+//       'secondaryColor': _secondaryColor.value.toString(),
+//       'galleryImages': _galleryPhotos?.map((e) => e.path).toList(),
+//       'videoPath': _galleryVideo?.path,
+//       'facebook': _facebookController.text,
+//       'instagram': _instagramController.text,
+//       'whatsapp': _whatsappController.text,
+//       // Step 4: Content
+//       'aboutGroups': aboutData,
+//       'serviceGroups': servicesData,
+//     };
 //
-//       widget.onCardCreated?.call(profileData);
-//       Navigator.pop(context);
-//     }
+//     // 4. Send Data to Parent & Close Screen
+//     widget.onCardCreated?.call(profileData);
+//     Navigator.pop(context);
 //   }
 //
-//   // --- PREVIEW CONTENT FUNCTION (UPDATED) ---
+//   // --- PREVIEW FUNCTION ---
 //   void _previewContent() {
 //     final aboutData = aboutGroups
 //         .map((g) => {
@@ -230,7 +246,6 @@
 //       "heading": g.headingController.text.trim(),
 //       "items": _toList(g.itemsController.text),
 //     })
-//     // ✨ FIX: (g["heading"] as String) add kiya
 //         .where((g) => (g["heading"] as String).isNotEmpty)
 //         .toList();
 //
@@ -244,43 +259,9 @@
 //           email: _emailController.text,
 //           aboutGroups: aboutData,
 //           serviceGroups: servicesData,
-//
-//           // ✨ NEW: Pass selected colors to preview
 //           websiteBackgroundColor: _primaryColor,
 //           websiteAccentColor: _secondaryColor,
-//
-//           // ✨ NEW: Pass Image to Preview
 //           ownerImage: _ownerImage,
-//         ),
-//       ),
-//     );
-//   }
-//
-//   // ✨ NEW: Helper Widget for Owner Image Button
-//   Widget _buildOwnerImageButton() {
-//     return Center(
-//       child: GestureDetector(
-//         onTap: _pickOwnerImage,
-//         child: Column(
-//           children: [
-//             Container(
-//               height: 100,
-//               width: 100,
-//               decoration: BoxDecoration(
-//                 color: Colors.grey[200],
-//                 shape: BoxShape.circle,
-//                 border: Border.all(color: _secondaryColor, width: 2),
-//                 image: _ownerImage != null
-//                     ? DecorationImage(image: FileImage(_ownerImage!), fit: BoxFit.cover)
-//                     : null,
-//               ),
-//               child: _ownerImage == null
-//                   ? Icon(Icons.add_a_photo, size: 30, color: Colors.grey[600])
-//                   : null,
-//             ),
-//             const SizedBox(height: 8),
-//             const Text("Upload Owner Photo", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black87)),
-//           ],
 //         ),
 //       ),
 //     );
@@ -297,31 +278,51 @@
 //           child: Column(
 //             children: [
 //               Padding(
-//                 padding: const EdgeInsets.symmetric(vertical: 20),
+//                 padding: const EdgeInsets.symmetric(vertical: 15),
 //                 child: Text(
-//                   widget.isFullAccess ? 'Edit Card & Website' : 'Create Profile',
+//                   widget.isFullAccess ? 'Card Form' : 'Card Form',
 //                   style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
 //                 ),
 //               ),
 //
 //               Expanded(
 //                 child: Container(
-//                   margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+//                   margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 5.0),
 //                   decoration: BoxDecoration(
 //                     color: Colors.white.withOpacity(0.95),
 //                     borderRadius: BorderRadius.circular(20),
-//                     boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10)],
+//                     boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 8.0)],
 //                   ),
 //                   child: Theme(
-//                     data: Theme.of(context).copyWith(colorScheme: const ColorScheme.light(primary: Color(0xFFB88A00))),
+//                     data: Theme.of(context).copyWith(
+//                       colorScheme: const ColorScheme.light(primary: Color(
+//                           0xFFAF9440)),
+//                     ),
 //                     child: Stepper(
+//                       onStepTapped: (index) => setState(() => _currentStep = index),
+//                       stepIconMargin: const EdgeInsets.only(right: 4),
 //                       type: StepperType.horizontal,
+//                       physics: const ClampingScrollPhysics(),
 //                       currentStep: _currentStep,
 //                       elevation: 0,
 //
+//                       // Controls (Back/Next Buttons)
 //                       controlsBuilder: (context, details) {
-//                         // Check for Last Step (Index 2)
-//                         final isLastStep = _currentStep == 2;
+//                         // Plan Step is now Index 4
+//                         if (_currentStep == 4) {
+//                           return Padding(
+//                             padding: const EdgeInsets.only(top: 10.0),
+//                             child: OutlinedButton(
+//                               onPressed: details.onStepCancel,
+//                               style: OutlinedButton.styleFrom(
+//                                 minimumSize: const Size(double.infinity, 45),
+//                                 side: const BorderSide(color: Colors.black54),
+//                               ),
+//                               child: const Text("BACK TO CONTENT", style: TextStyle(color: Colors.black87)),
+//                             ),
+//                           );
+//                         }
+//
 //                         return Padding(
 //                           padding: const EdgeInsets.only(top: 30.0),
 //                           child: Row(
@@ -351,7 +352,8 @@
 //                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
 //                                   ),
 //                                   child: Text(
-//                                     isLastStep ? "FINISH & SAVE" : "NEXT STEP",
+//                                     // Step 3 (Content) Next -> Select Plan
+//                                     _currentStep == 3 ? "SELECT PLAN" : "NEXT STEP",
 //                                     style: const TextStyle(fontWeight: FontWeight.bold),
 //                                   ),
 //                                 ),
@@ -363,11 +365,17 @@
 //
 //                       onStepContinue: () {
 //                         if (_currentStep == 0) {
+//                           // Personal
 //                           if (_step1FormKey.currentState!.validate()) setState(() => _currentStep = 1);
 //                         } else if (_currentStep == 1) {
+//                           // Business
 //                           if (_step2FormKey.currentState!.validate()) setState(() => _currentStep = 2);
-//                         } else {
-//                           _submitForm();
+//                         } else if (_currentStep == 2) {
+//                           // Theme & Media
+//                           if (_step3FormKey.currentState!.validate()) setState(() => _currentStep = 3);
+//                         } else if (_currentStep == 3) {
+//                           // Content -> Plans
+//                           setState(() => _currentStep = 4);
 //                         }
 //                       },
 //                       onStepCancel: () {
@@ -375,20 +383,22 @@
 //                       },
 //
 //                       steps: [
-//                         // --- STEP 1: PERSONAL ---
+//                         // --- STEP 0: PERSONAL ---
 //                         Step(
 //                           state: _currentStep > 0 ? StepState.complete : StepState.indexed,
 //                           isActive: _currentStep >= 0,
-//                           title: const Text("Info"),
+//                           title: const Text("Personal", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
 //                           content: Form(
 //                             key: _step1FormKey,
 //                             child: Column(
 //                               children: [
-//                                 _buildProfileHeader(),
+//                                 const SizedBox(height: 10),
+//                                 _buildOwnerImageButton(),
 //                                 const SizedBox(height: 20),
 //                                 _buildLabel('Owner Name *'),
 //                                 _buildTextField(_fullNameController, 'Enter Name', (v) => v!.isEmpty ? 'Required' : null),
-//
+//                                 _buildLabel('Job Title'),
+//                                 _buildTextField(_jobTitleController, 'Job Title', null),
 //                                 if (widget.isFullAccess) ...[
 //                                   _buildLabel('Mobile Number'),
 //                                   _buildNumberField(_mobileController, 'Enter Mobile Number', (val) {
@@ -397,45 +407,59 @@
 //                                     return null;
 //                                   }),
 //                                 ],
-//
-//                                 _buildLabel('Job Title'),
-//                                 _buildTextField(_jobTitleController, 'Job Title', null),
-//                                 _buildLabel('Business Name'),
-//                                 _buildTextField(_companyController, 'Business tagline', null),
-//                                 _buildLabel('Business Tagline'),
-//                                 _buildTextField(_taglineController, 'Your Business Tagline', null),
-//                                 _buildLabel('Email *'),
-//                                 _buildTextField(_emailController, 'john@mail.com', (v) => !v!.contains('@') ? 'Invalid' : null),
-//
-//                                 if (widget.isFullAccess) ...[
-//                                   _buildLabel('Address'),
-//                                   _buildTextField(_addressController, '123 Street, City', null, TextInputType.streetAddress, 2),
-//                                 ]
 //                               ],
 //                             ),
 //                           ),
 //                         ),
 //
-//                         // --- STEP 2: BRANDING & MEDIA ---
+//                         // --- STEP 1: BUSINESS (Cleaned Up) ---
 //                         Step(
 //                           state: _currentStep > 1 ? StepState.complete : StepState.indexed,
 //                           isActive: _currentStep >= 1,
-//                           title: const Text("Branding"),
+//                           title: const Text("Business", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
 //                           content: Form(
 //                             key: _step2FormKey,
 //                             child: Column(
 //                               crossAxisAlignment: CrossAxisAlignment.start,
 //                               children: [
-//                                 const Text("Colors & Media", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-//                                 const SizedBox(height: 10),
+//                                 Center(child: _buildBusinessLogoHeader()),
+//                                 const SizedBox(height: 15),
+//                                 _buildLabel('Business Name'),
+//                                 _buildTextField(_companyController, 'Tech Solutions', (v) => v!.isEmpty ? 'Required' : null),
+//                                 _buildLabel('Business Tagline'),
+//                                 _buildTextField(_taglineController, 'Your Tagline', null),
+//                                 _buildLabel('Email'),
+//                                 _buildTextField(_emailController, 'business@mail.com', (v) => v!.isNotEmpty && !v.contains('@') ? 'Invalid' : null),
+//                                 if (widget.isFullAccess) ...[
+//                                   _buildLabel('Address'),
+//                                   _buildTextField(_addressController, '123 Street, City', null, TextInputType.streetAddress, 2),
+//                                 ],
+//                                 // Removed Theme, Media & Social from here
+//                               ],
+//                             ),
+//                           ),
+//                         ),
 //
+//                         // --- STEP 2: THEME & MEDIA (New Step) ---
+//                         Step(
+//                           state: _currentStep > 2 ? StepState.complete : StepState.indexed,
+//                           isActive: _currentStep >= 2,
+//                           title: const Text("Theme", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+//                           content: Form(
+//                             key: _step3FormKey,
+//                             child: Column(
+//                               crossAxisAlignment: CrossAxisAlignment.start,
+//                               children: [
+//                                 const Text("Card Appearance", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+//                                 const SizedBox(height: 10),
 //                                 _buildColorPicker("Primary Color", _primaryColor, (c) => setState(() => _primaryColor = c)),
 //                                 const SizedBox(height: 10),
 //                                 _buildColorPicker("Secondary Color", _secondaryColor, (c) => setState(() => _secondaryColor = c)),
-//
 //                                 const SizedBox(height: 20),
 //                                 const Divider(),
-//
+//                                 const SizedBox(height: 10),
+//                                 const Text("Gallery & Video", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+//                                 const SizedBox(height: 10),
 //                                 Row(
 //                                   children: [
 //                                     Expanded(
@@ -457,43 +481,41 @@
 //                                     ),
 //                                   ],
 //                                 ),
-//
 //                                 const SizedBox(height: 20),
-//
+//                                 const Divider(),
+//                                 const SizedBox(height: 10),
+//                                 const Text("Social Links", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+//                                 const SizedBox(height: 10),
 //                                 OutlinedButton.icon(
 //                                   onPressed: () => setState(() => _showSocialLinks = !_showSocialLinks),
 //                                   icon: Icon(_showSocialLinks ? Icons.keyboard_arrow_up : Icons.link),
 //                                   label: Text(_showSocialLinks ? "Hide Social Links" : "Add Social Media Links"),
 //                                   style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 45), foregroundColor: Colors.black87),
 //                                 ),
-//
 //                                 if (_showSocialLinks) ...[
 //                                   const SizedBox(height: 10),
-//                                   _buildSocialField('Facebook URL', _facebookController, Icons.facebook, Colors.blue[800]!),
-//                                   _buildSocialField('Instagram Handle', _instagramController, Icons.camera_alt, Colors.pink),
+//                                   _buildSocialField('Facebook URL', _facebookController, FontAwesomeIcons.facebook, const Color(0xFF1877F2)),
+//                                   _buildSocialField('Instagram Handle', _instagramController, FontAwesomeIcons.instagram, const Color(0xFFE4405F)),
+//                                   const SizedBox(height: 15),
 //                                   _buildNumberField(_whatsappController, 'WhatsApp Number', (val) {
 //                                     if (val!.isNotEmpty && val.length != 10) return 'Must be 10 digits';
 //                                     return null;
-//                                   }, icon: Icons.message, iconColor: Colors.green),
-//                                 ]
+//                                   }, icon: FontAwesomeIcons.whatsapp, iconColor: const Color(0xFF25D366)),
+//                                 ],
 //                               ],
 //                             ),
 //                           ),
 //                         ),
 //
-//                         // --- STEP 3: WEBSITE CONTENT (NEW) ---
+//                         // --- STEP 3: CONTENT ---
 //                         Step(
-//                           state: _currentStep == 2 ? StepState.editing : StepState.indexed,
-//                           isActive: _currentStep >= 2,
-//                           title: const Text("Content"),
+//                           state: _currentStep > 3 ? StepState.complete : StepState.indexed,
+//                           isActive: _currentStep >= 3,
+//                           title: const Text("Content", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
 //                           content: Column(
 //                             crossAxisAlignment: CrossAxisAlignment.start,
 //                             children: [
-//                               // --- ABOUT SECTION ---
 //                               const Text("About Section", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-//                               const SizedBox(height: 8),
-//                               // ✨ NEW: Added Owner Image Button Here (Top of About)
-//                               _buildOwnerImageButton(),
 //                               const SizedBox(height: 8),
 //                               ...List.generate(aboutGroups.length, (index) {
 //                                 final group = aboutGroups[index];
@@ -525,10 +547,7 @@
 //                                 icon: const Icon(Icons.add),
 //                                 label: const Text("Add Another Section"),
 //                               ),
-//
 //                               const Divider(height: 30),
-//
-//                               // --- SERVICES SECTION ---
 //                               const Text("Services Section", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
 //                               const SizedBox(height: 8),
 //                               ...List.generate(serviceGroups.length, (index) {
@@ -561,10 +580,7 @@
 //                                 icon: const Icon(Icons.add),
 //                                 label: const Text("Add Service Category"),
 //                               ),
-//
 //                               const SizedBox(height: 20),
-//
-//                               // PREVIEW BUTTON
 //                               SizedBox(
 //                                 width: double.infinity,
 //                                 child: ElevatedButton.icon(
@@ -580,6 +596,30 @@
 //                             ],
 //                           ),
 //                         ),
+//
+//                         // --- STEP 4: PLANS ---
+//                         Step(
+//                           state: _currentStep == 4 ? StepState.editing : StepState.indexed,
+//                           isActive: _currentStep >= 4,
+//                           title: const Text("Plans", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+//                           content: Column(
+//                             crossAxisAlignment: CrossAxisAlignment.start,
+//                             children: [
+//                               const Text("Choose Your Plan", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+//                               const Text("Select the best plan to publish your card", style: TextStyle(color: Colors.grey)),
+//                               const SizedBox(height: 20),
+//
+//                               // Render Plan Cards Directly
+//                               ..._PlanSelectionWidget.plans.map((plan) {
+//                                 return _PlanSelectionWidget._buildPlanCard(
+//                                     context,
+//                                     plan,
+//                                         () => _finalSubmit(plan) // Pass Submit Function
+//                                 );
+//                               }),
+//                             ],
+//                           ),
+//                         ),
 //                       ],
 //                     ),
 //                   ),
@@ -592,8 +632,37 @@
 //     );
 //   }
 //
-//   // --- HELPER WIDGETS (Keep as is) ---
-//   Widget _buildProfileHeader() {
+//   // --- HELPER WIDGETS ---
+//   Widget _buildOwnerImageButton() {
+//     return Center(
+//       child: GestureDetector(
+//         onTap: _pickOwnerImage,
+//         child: Column(
+//           children: [
+//             Container(
+//               height: 100,
+//               width: 100,
+//               decoration: BoxDecoration(
+//                 color: Colors.grey[200],
+//                 shape: BoxShape.circle,
+//                 border: Border.all(color: _secondaryColor, width: 2),
+//                 image: _ownerImage != null
+//                     ? DecorationImage(image: FileImage(_ownerImage!), fit: BoxFit.cover)
+//                     : null,
+//               ),
+//               child: _ownerImage == null
+//                   ? Icon(Icons.person_add, size: 35, color: Colors.grey[600])
+//                   : null,
+//             ),
+//             const SizedBox(height: 8),
+//             const Text("Upload Owner Photo", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black87)),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+//
+//   Widget _buildBusinessLogoHeader() {
 //     return GestureDetector(
 //       onTap: _pickbusinessLogo,
 //       child: Column(
@@ -639,23 +708,16 @@
 //               ),
 //             ],
 //           ),
-//
 //           const SizedBox(height: 8.0),
-//
 //           const Text(
-//             "Business logo",
-//             style: TextStyle(
-//               fontSize: 14,
-//               fontWeight: FontWeight.w500,
-//               color: Colors.black87,
-//             ),
+//             "Business Logo",
+//             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.grey),
 //           ),
 //         ],
 //       ),
 //     );
 //   }
 //
-//   // ✨ NEW: Advanced Color Picker Widget
 //   Widget _buildColorPicker(String title, Color currentColor, Function(Color) onColorChanged) {
 //     return Column(
 //       crossAxisAlignment: CrossAxisAlignment.start,
@@ -666,7 +728,6 @@
 //         ),
 //         GestureDetector(
 //           onTap: () {
-//             // ✨ Show Color Picker Dialog
 //             showDialog(
 //               context: context,
 //               builder: (context) {
@@ -686,7 +747,7 @@
 //                     TextButton(
 //                       child: const Text('Select'),
 //                       onPressed: () {
-//                         onColorChanged(tempColor); // Save color
+//                         onColorChanged(tempColor);
 //                         Navigator.of(context).pop();
 //                       },
 //                     ),
@@ -704,7 +765,6 @@
 //             ),
 //             child: Row(
 //               children: [
-//                 // Color Circle Preview
 //                 Container(
 //                   width: 40,
 //                   height: 40,
@@ -718,7 +778,6 @@
 //                   ),
 //                 ),
 //                 const SizedBox(width: 15),
-//                 // Text
 //                 Expanded(
 //                   child: Text(
 //                     "Tap to change color",
@@ -811,17 +870,232 @@
 //     );
 //   }
 // }
-
+//
+// // --- PLAN SELECTION WIDGET ---
+// class _PlanSelectionWidget {
+//   static List<PlanModel> get plans => [
+//     // --- 1. Basic Plan ---
+//     PlanModel(
+//       title: 'Basic',
+//       price: '₹149',
+//       features: [
+//         '1 Card Only',
+//         '3 Photos Allowed',
+//         '1 Video Allowed',
+//         'Standard Theme Colors',
+//         'Google Map Link',
+//         'WhatsApp Share Link',
+//       ],
+//       primaryColor: const Color(0xFF607D8B),
+//       icon: Icons.credit_card,
+//       backgroundGradient: const LinearGradient(
+//         colors: [Color(0xFFFFFFFF), Color(0xFFECEFF1)],
+//         begin: Alignment.topCenter,
+//         end: Alignment.bottomCenter,
+//       ),
+//     ),
+//     // --- 2. Advance Plan ---
+//     PlanModel(
+//       title: 'Advance',
+//       price: '₹349',
+//       features: [
+//         '3 Cards',
+//         '5 Photos Allowed',
+//         'Custom Theme Builder',
+//         'Enquiry & Feedback Tool',
+//       ],
+//       primaryColor: const Color(0xFF009688),
+//       icon: FontAwesomeIcons.rocket,
+//       backgroundGradient: const LinearGradient(
+//         colors: [Color(0xFFE0F2F1), Color(0xFFB2DFDB)],
+//         begin: Alignment.topCenter,
+//         end: Alignment.bottomCenter,
+//       ),
+//     ),
+//     // --- 3. Premium Plan ---
+//     PlanModel(
+//       title: 'Premium',
+//       price: '₹449',
+//       features: [
+//         'Multiple Cards Support',
+//         'Unlimited Media',
+//         'Custom Branding (Logo)',
+//         'Custom Theme Builder',
+//       ],
+//       primaryColor: const Color(0xFF673AB7),
+//       icon: FontAwesomeIcons.diamond,
+//       isPopular: true,
+//       badgeText: 'Most Popular',
+//       backgroundGradient: const LinearGradient(
+//         colors: [Color(0xFFEDE7F6), Color(0xFFD1C4E9)],
+//         begin: Alignment.topCenter,
+//         end: Alignment.bottomCenter,
+//       ),
+//     ),
+//     // --- 4. Platinum Plan ---
+//     PlanModel(
+//       title: 'Platinum',
+//       price: '₹649',
+//       features: [
+//         'Multiple Cards',
+//         'Unlimited Media',
+//         'Custom Branding',
+//         'Accept Payments (Gateway)',
+//       ],
+//       primaryColor: const Color(0xFFFF6F00),
+//       icon: FontAwesomeIcons.crown,
+//       badgeText: 'Best Value',
+//       isPopular: true,
+//       backgroundGradient: const LinearGradient(
+//         colors: [Color(0xFFFFF8E1), Color(0xFFFFECB3)],
+//         begin: Alignment.topCenter,
+//         end: Alignment.bottomCenter,
+//       ),
+//     ),
+//   ];
+//
+//   static Widget _buildFeatureItem(String text) {
+//     return Padding(
+//       padding: const EdgeInsets.symmetric(vertical: 4.0),
+//       child: Row(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           const Padding(
+//             padding: EdgeInsets.only(top: 2),
+//             child: Icon(Icons.check_circle_rounded, color: Color(0xFF4CAF50), size: 16),
+//           ),
+//           const SizedBox(width: 8.0),
+//           Expanded(
+//             child: Text(text, style: const TextStyle(fontSize: 14, color: Colors.black87, height: 1.2)),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+//
+//   static Widget _buildPlanCard(BuildContext context, PlanModel plan, VoidCallback onSelect) {
+//     return Container(
+//       margin: const EdgeInsets.only(bottom: 20),
+//       decoration: BoxDecoration(
+//         gradient: plan.backgroundGradient ?? const LinearGradient(colors: [Colors.white, Colors.grey]),
+//         borderRadius: BorderRadius.circular(15),
+//         border: Border.all(
+//           color: plan.isPopular ? plan.primaryColor : Colors.grey.withOpacity(0.3),
+//           width: plan.isPopular ? 1.5 : 1,
+//         ),
+//         boxShadow: [
+//           BoxShadow(color: Colors.grey.withOpacity(0.15), spreadRadius: 1, blurRadius: 8.0, offset: const Offset(0, 1)),
+//         ],
+//       ),
+//       child: Stack(
+//         children: [
+//           Padding(
+//             padding: const EdgeInsets.all(15.0),
+//             child: Column(
+//               crossAxisAlignment: CrossAxisAlignment.start,
+//               children: [
+//                 Row(
+//                   crossAxisAlignment: CrossAxisAlignment.start,
+//                   children: [
+//                     Container(
+//                       padding: const EdgeInsets.all(10),
+//                       decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+//                       child: Icon(plan.icon, size: 24, color: plan.primaryColor),
+//                     ),
+//                     const SizedBox(width: 15),
+//                     Expanded(
+//                       child: Column(
+//                         crossAxisAlignment: CrossAxisAlignment.start,
+//                         children: [
+//                           Text(plan.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
+//                           const SizedBox(height: 4),
+//                           RichText(
+//                             text: TextSpan(children: [
+//                               TextSpan(text: plan.price, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: plan.primaryColor)),
+//                               if (plan.subPrice.isNotEmpty)
+//                                 TextSpan(text: " / ${plan.subPrice}", style: const TextStyle(fontSize: 12, color: Colors.black54)),
+//                             ]),
+//                           ),
+//                         ],
+//                       ),
+//                     ),
+//                   ],
+//                 ),
+//                 const SizedBox(height: 15),
+//                 const Divider(height: 1, color: Colors.black12),
+//                 const SizedBox(height: 15),
+//                 ...plan.features.map(_buildFeatureItem),
+//                 const SizedBox(height: 15),
+//                 SizedBox(
+//                   width: double.infinity,
+//                   child: ElevatedButton(
+//                     onPressed: onSelect,
+//                     style: ElevatedButton.styleFrom(
+//                       backgroundColor: plan.primaryColor,
+//                       foregroundColor: Colors.white,
+//                       elevation: 1.5,
+//                       padding: const EdgeInsets.symmetric(vertical: 1),
+//                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+//                     ),
+//                     child: const Text("CHOOSE PLAN", style: TextStyle(fontWeight: FontWeight.bold)),
+//                   ),
+//                 )
+//               ],
+//             ),
+//           ),
+//           if (plan.isPopular && plan.badgeText != null)
+//             Positioned(
+//               top: 0,
+//               right: 0,
+//               child: Container(
+//                 padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+//                 decoration: BoxDecoration(
+//                   color: plan.primaryColor,
+//                   borderRadius: const BorderRadius.only(topRight: Radius.circular(13), bottomLeft: Radius.circular(13)),
+//                 ),
+//                 child: Text(plan.badgeText!, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white)),
+//               ),
+//             ),
+//         ],
+//       ),
+//     );
+//   }
+// }
 
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart'; // ✨ Essential for Icons
 import 'package:visiting_card/About%20&%20Services/about_group.dart';
 import 'package:visiting_card/About%20&%20Services/content_preview_screen.dart';
 import 'package:visiting_card/About%20&%20Services/service_group.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+
+// --- 1. DATA MODEL FOR PLANS ---
+class PlanModel {
+  final String title;
+  final String price;
+  final String subPrice;
+  final List<String> features;
+  final Color primaryColor;
+  final IconData icon;
+  final Gradient? backgroundGradient;
+  final bool isPopular;
+  final String? badgeText;
+
+  PlanModel({
+    required this.title,
+    required this.price,
+    this.subPrice = "",
+    required this.features,
+    required this.primaryColor,
+    required this.icon,
+    this.backgroundGradient,
+    this.isPopular = false,
+    this.badgeText,
+  });
+}
 
 class CompleteProfileScreen extends StatefulWidget {
   final bool isFullAccess;
@@ -842,10 +1116,13 @@ class CompleteProfileScreen extends StatefulWidget {
 class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   // --- WIZARD STATE ---
   int _currentStep = 0;
-  final _step1FormKey = GlobalKey<FormState>();
-  final _step2FormKey = GlobalKey<FormState>();
 
-  // --- CONTENT FORM STATE (For Step 3) ---
+  // Form Keys for Validation
+  final _step1FormKey = GlobalKey<FormState>(); // Personal
+  final _step2FormKey = GlobalKey<FormState>(); // Business Details
+  final _step3FormKey = GlobalKey<FormState>(); // Theme & Media
+
+  // --- CONTENT FORM STATE (For Step 4) ---
   final List<AboutGroup> aboutGroups = [AboutGroup()];
   final List<ServiceGroup> serviceGroups = [ServiceGroup()];
 
@@ -865,6 +1142,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   List<XFile>? _galleryPhotos;
   File? _galleryVideo;
 
+  // Controllers
   final TextEditingController _fullNameController = TextEditingController();
   final TextEditingController _jobTitleController = TextEditingController();
   final TextEditingController _companyController = TextEditingController();
@@ -886,12 +1164,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     super.initState();
     if (widget.existingData != null) {
       final data = widget.existingData!;
-      // Load Personal
       _fullNameController.text = data['fullName'] ?? '';
       _jobTitleController.text = data['jobTitle'] ?? '';
       _mobileController.text = data['mobile'] ?? '';
-
-      // Load Business
       _companyController.text = data['business'] ?? '';
       _taglineController.text = data['tagline'] ?? '';
       _emailController.text = data['email'] ?? '';
@@ -961,8 +1236,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     } catch (e) { debugPrint('Error: $e'); }
   }
 
-  // --- SUBMIT FORM FUNCTION ---
-  void _submitForm() {
+  // --- FINAL SUBMIT FUNCTION ---
+  void _finalSubmit(PlanModel selectedPlan) {
     final aboutData = aboutGroups
         .map((g) => {
       "heading": g.headingController.text.trim(),
@@ -979,18 +1254,27 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         .where((g) => (g["heading"] as String).isNotEmpty)
         .toList();
 
+    bool isPremium = selectedPlan.title != 'Basic';
+    String tag1 = selectedPlan.title;
+    String tag2 = selectedPlan.isPopular ? "Popular" : "";
+
     final profileData = {
-      // Step 1
+      'cardTitle': "My Business Card (${selectedPlan.title})",
+      'tag1': tag1,
+      'tag2': tag2,
+      'isPremium': isPremium,
+      // Step 1: Personal
       'fullName': _fullNameController.text,
       'jobTitle': _jobTitleController.text,
       'mobile': _mobileController.text,
       'ownerImagePath': _ownerImage?.path,
-      // Step 2
+      // Step 2: Business
       'business': _companyController.text,
       'tagline': _taglineController.text,
       'email': _emailController.text,
       'address': _addressController.text,
       'businessLogoPath': _businessLogo?.path,
+      // Step 3: Theme & Media
       'primaryColor': _primaryColor.value.toString(),
       'secondaryColor': _secondaryColor.value.toString(),
       'galleryImages': _galleryPhotos?.map((e) => e.path).toList(),
@@ -998,10 +1282,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       'facebook': _facebookController.text,
       'instagram': _instagramController.text,
       'whatsapp': _whatsappController.text,
-      // Step 3
+      // Step 4: Content
       'aboutGroups': aboutData,
       'serviceGroups': servicesData,
-      'isPremium': widget.isFullAccess,
     };
 
     widget.onCardCreated?.call(profileData);
@@ -1051,37 +1334,110 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         decoration: const BoxDecoration(
           image: DecorationImage(image: AssetImage('assets/background-bg.jpg'), fit: BoxFit.cover),
         ),
+
         child: SafeArea(
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
+                padding: const EdgeInsets.symmetric(vertical: 15),
                 child: Text(
-                  widget.isFullAccess ? 'Edit Profile' : 'Create Profile',
+                  widget.isFullAccess ? 'Card Form' : 'Card Form',
                   style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
                 ),
               ),
 
               Expanded(
                 child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 5.0),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.95),
                     borderRadius: BorderRadius.circular(20),
-                    boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10)],
+                    boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 8.0)],
+                    // gradient: const LinearGradient(
+                    //   colors: [Color(0xFFFFFCF4), Color(0xFFFDE4BB)],
+                    //   begin: Alignment.topCenter,
+                    //   end: Alignment.bottomCenter,
+                    //   stops: [0.5, 1.0],
+                    // ),
                   ),
                   child: Theme(
                     data: Theme.of(context).copyWith(
-                      colorScheme: const ColorScheme.light(primary: Color(0xFFB88A00)),
+                      colorScheme: const ColorScheme.light(primary: Color(
+                          0xFFE8C200),),
+                      // Customize canvas color to avoid default stepper background issues
+                      canvasColor: Colors.transparent,
                     ),
                     child: Stepper(
+                      onStepTapped: (index) => setState(() => _currentStep = index),
+                      // ✨ KEY CHANGE: Custom Icon Builder Logic
+                      stepIconBuilder: (stepIndex, stepState) {
+                        // 1. Define Icons
+                        IconData stepIcon;
+                        switch (stepIndex) {
+                          case 0: stepIcon = FontAwesomeIcons.user; break;
+                          case 1: stepIcon = FontAwesomeIcons.building; break;
+                          case 2: stepIcon = FontAwesomeIcons.palette; break;
+                          case 3: stepIcon = FontAwesomeIcons.fileLines; break;
+                          case 4: stepIcon = FontAwesomeIcons.creditCard; break;
+                          default: stepIcon = Icons.circle;
+                        }
+
+                        // 2. Define Colors based on Focus/State
+                        Color circleColor;
+                        Color iconColor;
+
+                        if (_currentStep == stepIndex) {
+                          // Selected/Active (Focus)
+                          circleColor = const Color(0xFFFFD70B); // Bright Yellow
+                          iconColor = Colors.black;
+                        } else if (_currentStep > stepIndex) {
+                          // Completed
+                          circleColor = const Color(0xFFFFD700);
+                          iconColor = Colors.white;
+                        } else {
+                          // Inactive
+                          circleColor = Colors.grey.shade300;
+                          iconColor = Colors.grey.shade700;
+                        }
+
+                        // 3. Return the Circle Container
+                        return Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: circleColor,
+                            shape: BoxShape.circle,
+                            boxShadow: _currentStep == stepIndex
+                                ? [BoxShadow(color: Colors.orange.withOpacity(0.5), blurRadius: 6, spreadRadius: 2)]
+                                : null,
+                          ),
+                          child: Center(
+                            child: Icon(stepIcon, size: 18, color: iconColor),
+                          ),
+                        );
+                      },
+
                       type: StepperType.horizontal,
-                      physics: const ClampingScrollPhysics(), // Prevents bounce/overflow issues
+                      physics: const ClampingScrollPhysics(),
                       currentStep: _currentStep,
                       elevation: 0,
 
+                      // Controls (Buttons)
                       controlsBuilder: (context, details) {
-                        final isLastStep = _currentStep == 2;
+                        if (_currentStep == 4) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 10.0),
+                            child: OutlinedButton(
+                              onPressed: details.onStepCancel,
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(double.infinity, 45),
+                                side: const BorderSide(color: Colors.black54),
+                              ),
+                              child: const Text("BACK TO CONTENT", style: TextStyle(color: Colors.black87)),
+                            ),
+                          );
+                        }
+
                         return Padding(
                           padding: const EdgeInsets.only(top: 30.0),
                           child: Row(
@@ -1111,7 +1467,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                   ),
                                   child: Text(
-                                    isLastStep ? "FINISH & SAVE" : "NEXT STEP",
+                                    _currentStep == 3 ? "SELECT PLAN" : "NEXT STEP",
                                     style: const TextStyle(fontWeight: FontWeight.bold),
                                   ),
                                 ),
@@ -1126,8 +1482,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                           if (_step1FormKey.currentState!.validate()) setState(() => _currentStep = 1);
                         } else if (_currentStep == 1) {
                           if (_step2FormKey.currentState!.validate()) setState(() => _currentStep = 2);
-                        } else {
-                          _submitForm();
+                        } else if (_currentStep == 2) {
+                          if (_step3FormKey.currentState!.validate()) setState(() => _currentStep = 3);
+                        } else if (_currentStep == 3) {
+                          setState(() => _currentStep = 4);
                         }
                       },
                       onStepCancel: () {
@@ -1135,26 +1493,22 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                       },
 
                       steps: [
-                        // --- STEP 1: PERSONAL (Owner Info) ---
+                        // --- STEP 0: PERSONAL ---
                         Step(
                           state: _currentStep > 0 ? StepState.complete : StepState.indexed,
                           isActive: _currentStep >= 0,
-                          // ✨ Small font to prevent overflow
-                          title: const Text("Personal", style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                          title: const SizedBox.shrink(), // Hides Text Title
                           content: Form(
                             key: _step1FormKey,
                             child: Column(
                               children: [
-                                const SizedBox(height: 5),
+                                const SizedBox(height: 10),
                                 _buildOwnerImageButton(),
-                                const SizedBox(height: 15),
-
+                                const SizedBox(height: 20),
                                 _buildLabel('Owner Name *'),
                                 _buildTextField(_fullNameController, 'Enter Name', (v) => v!.isEmpty ? 'Required' : null),
-
                                 _buildLabel('Job Title'),
                                 _buildTextField(_jobTitleController, 'Job Title', null),
-
                                 if (widget.isFullAccess) ...[
                                   _buildLabel('Mobile Number'),
                                   _buildNumberField(_mobileController, 'Enter Mobile Number', (val) {
@@ -1168,49 +1522,53 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                           ),
                         ),
 
-                        // --- STEP 2: BUSINESS (Updated Order: Logo -> Info -> Colors -> Social) ---
+                        // --- STEP 1: BUSINESS ---
                         Step(
                           state: _currentStep > 1 ? StepState.complete : StepState.indexed,
                           isActive: _currentStep >= 1,
-                          // ✨ Small font to prevent overflow
-                          title: const Text("Business", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                          title: const SizedBox.shrink(), // Hides Text Title
                           content: Form(
                             key: _step2FormKey,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // 1. Logo
                                 Center(child: _buildBusinessLogoHeader()),
                                 const SizedBox(height: 15),
-
-                                // 2. Details
                                 _buildLabel('Business Name'),
                                 _buildTextField(_companyController, 'Tech Solutions', (v) => v!.isEmpty ? 'Required' : null),
-
                                 _buildLabel('Business Tagline'),
                                 _buildTextField(_taglineController, 'Your Tagline', null),
-
                                 _buildLabel('Email'),
                                 _buildTextField(_emailController, 'business@mail.com', (v) => v!.isNotEmpty && !v.contains('@') ? 'Invalid' : null),
-
                                 if (widget.isFullAccess) ...[
                                   _buildLabel('Address'),
                                   _buildTextField(_addressController, '123 Street, City', null, TextInputType.streetAddress, 2),
                                 ],
+                              ],
+                            ),
+                          ),
+                        ),
 
-                                const SizedBox(height: 15),
-                                const Divider(),
-                                const SizedBox(height: 12),
-                                const Text("Theme & Media", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 8.0),
-
-                                // 3. Colors & Media
+                        // --- STEP 2: THEME & MEDIA ---
+                        Step(
+                          state: _currentStep > 2 ? StepState.complete : StepState.indexed,
+                          isActive: _currentStep >= 2,
+                          title: const SizedBox.shrink(), // Hides Text Title
+                          content: Form(
+                            key: _step3FormKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text("Card Appearance", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 10),
                                 _buildColorPicker("Primary Color", _primaryColor, (c) => setState(() => _primaryColor = c)),
                                 const SizedBox(height: 10),
                                 _buildColorPicker("Secondary Color", _secondaryColor, (c) => setState(() => _secondaryColor = c)),
-
-                                const SizedBox(height: 15),
-
+                                const SizedBox(height: 20),
+                                const Divider(),
+                                const SizedBox(height: 10),
+                                const Text("Gallery & Video", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 10),
                                 Row(
                                   children: [
                                     Expanded(
@@ -1232,53 +1590,42 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                                     ),
                                   ],
                                 ),
-
-                                const SizedBox(height: 15),
+                                const SizedBox(height: 20),
                                 const Divider(),
-                                const SizedBox(height: 15),
-                                const Text("Social Links", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 8.0),
-                                // 4. Social Links (Moved to Bottom)
+                                const SizedBox(height: 10),
+                                const Text("Social Links", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 10),
                                 OutlinedButton.icon(
                                   onPressed: () => setState(() => _showSocialLinks = !_showSocialLinks),
                                   icon: Icon(_showSocialLinks ? Icons.keyboard_arrow_up : Icons.link),
                                   label: Text(_showSocialLinks ? "Hide Social Links" : "Add Social Media Links"),
                                   style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 45), foregroundColor: Colors.black87),
                                 ),
-
                                 if (_showSocialLinks) ...[
                                   const SizedBox(height: 10),
                                   _buildSocialField('Facebook URL', _facebookController, FontAwesomeIcons.facebook, const Color(0xFF1877F2)),
                                   _buildSocialField('Instagram Handle', _instagramController, FontAwesomeIcons.instagram, const Color(0xFFE4405F)),
                                   const SizedBox(height: 15),
-                                  _buildNumberField(
-                                      _whatsappController,
-                                      'WhatsApp Number',
-                                          (val) {
-                                        if (val!.isNotEmpty && val.length != 10) return 'Must be 10 digits';
-                                        return null;
-                                      },
-                                      icon: FontAwesomeIcons.whatsapp, // ✨ CHANGE: Icon
-                                      iconColor: const Color(0xFF25D366) // ✨ CHANGE: Original WhatsApp Green
-                                  ),
+                                  _buildNumberField(_whatsappController, 'WhatsApp Number', (val) {
+                                    if (val!.isNotEmpty && val.length != 10) return 'Must be 10 digits';
+                                    return null;
+                                  }, icon: FontAwesomeIcons.whatsapp, iconColor: const Color(0xFF25D366)),
                                 ],
                               ],
                             ),
                           ),
                         ),
 
-                        // --- STEP 3: CONTENT (About & Services) ---
+                        // --- STEP 3: CONTENT ---
                         Step(
-                          state: _currentStep == 2 ? StepState.editing : StepState.indexed,
-                          isActive: _currentStep >= 2,
-                          // ✨ Small font to prevent overflow
-                          title: const Text("Content", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                          state: _currentStep > 3 ? StepState.complete : StepState.indexed,
+                          isActive: _currentStep >= 3,
+                          title: const SizedBox.shrink(), // Hides Text Title
                           content: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text("About Section", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                               const SizedBox(height: 8),
-
                               ...List.generate(aboutGroups.length, (index) {
                                 final group = aboutGroups[index];
                                 return Card(
@@ -1309,9 +1656,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                                 icon: const Icon(Icons.add),
                                 label: const Text("Add Another Section"),
                               ),
-
                               const Divider(height: 30),
-
                               const Text("Services Section", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                               const SizedBox(height: 8),
                               ...List.generate(serviceGroups.length, (index) {
@@ -1344,9 +1689,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                                 icon: const Icon(Icons.add),
                                 label: const Text("Add Service Category"),
                               ),
-
                               const SizedBox(height: 20),
-
                               SizedBox(
                                 width: double.infinity,
                                 child: ElevatedButton.icon(
@@ -1359,6 +1702,30 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                                   ),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+
+                        // --- STEP 4: PLANS ---
+                        Step(
+                          state: _currentStep == 4 ? StepState.editing : StepState.indexed,
+                          isActive: _currentStep >= 4,
+                          title: const SizedBox.shrink(), // Hides Text Title
+                          content: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text("Choose Your Plan", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                              const Text("Select the best plan to publish your card", style: TextStyle(color: Colors.grey)),
+                              const SizedBox(height: 20),
+
+                              // Render Plan Cards Directly
+                              ..._PlanSelectionWidget.plans.map((plan) {
+                                return _PlanSelectionWidget._buildPlanCard(
+                                    context,
+                                    plan,
+                                        () => _finalSubmit(plan) // Pass Submit Function
+                                );
+                              }),
                             ],
                           ),
                         ),
@@ -1375,7 +1742,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   }
 
   // --- HELPER WIDGETS ---
-
   Widget _buildOwnerImageButton() {
     return Center(
       child: GestureDetector(
@@ -1609,6 +1975,220 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey.shade300)),
           contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         ),
+      ),
+    );
+  }
+}
+
+// --- PLAN SELECTION WIDGET ---
+class _PlanSelectionWidget {
+  static List<PlanModel> get plans => [
+    // --- 1. Basic Plan ---
+    PlanModel(
+      title: 'Basic',
+      price: '₹149',
+      features: [
+        '1 Card Only',
+        '3 Photos Allowed',
+        '1 Video Allowed',
+        'Standard Theme Colors',
+        'Google Map Link',
+        'WhatsApp Share Link',
+      ],
+      primaryColor: const Color(0xFF607D8B),
+      icon: Icons.credit_card,
+      backgroundGradient: const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0xFFECEFF1)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ),
+    ),
+    // --- 2. Advance Plan ---
+    PlanModel(
+      title: 'Advance',
+      price: '₹349',
+      features: [
+        '3 Cards',
+        '5 Photos Allowed',
+        '5 Videos Allowed',
+        'Custom Theme Builder',
+        'Enquiry & Feedback Tool',
+      ],
+      primaryColor: const Color(0xFF009688),
+      icon: FontAwesomeIcons.rocket,
+      backgroundGradient: const LinearGradient(
+        colors: [Color(0xFFE0F2F1), Color(0xFFB2DFDB)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ),
+    ),
+    // --- 3. Premium Plan ---
+    PlanModel(
+      title: 'Premium',
+      price: '₹449',
+      features: [
+        'Multiple Cards Support',
+        'Unlimited Media Upload',
+        'Custom Branding (Logo)',
+        'Custom Theme Builder',
+        'Enquiry & Feedback Tool',
+      ],
+      primaryColor: const Color(0xFF673AB7),
+      icon: FontAwesomeIcons.diamond,
+      isPopular: true,
+      badgeText: 'Most Popular',
+      backgroundGradient: const LinearGradient(
+        colors: [Color(0xFFEDE7F6), Color(0xFFD1C4E9)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ),
+    ),
+    // --- 4. Platinum Plan ---
+    PlanModel(
+      title: 'Platinum',
+      price: '₹649',
+      features: [
+        'Multiple Cards',
+        'Unlimited Media Upload',
+        'Custom Branding',
+        'Custom Theme Builder',
+        'Enquiry & Feedback',
+        'Accept Payments (Gateway)',
+      ],
+      primaryColor: const Color(0xFFFF6F00),
+      icon: FontAwesomeIcons.crown,
+      badgeText: 'Best Value',
+      isPopular: true,
+      backgroundGradient: const LinearGradient(
+        colors: [Color(0xFFFFF8E1), Color(0xFFFFECB3)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ),
+    ),
+    PlanModel(
+      title: 'Enterprise',
+      price: '₹799',
+      features: [
+        'Team Identity Cards',
+        'Multiple Team Cards',
+        'Unlimited Media Upload',
+        'Custom Branding',
+        'Custom Theme Builder',
+        'Enquiry & Feedback',
+      ],
+      primaryColor: const Color(0xFF1565C0), // Corporate Blue
+      icon: FontAwesomeIcons.building,
+      backgroundGradient: const LinearGradient(
+        colors: [Color(0xFFE3F2FD), Color(0xFFBBDEFB)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ),
+    ),
+  ];
+
+  static Widget _buildFeatureItem(String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(Icons.check_circle_rounded, color: Color(0xFF4CAF50), size: 16),
+          ),
+          const SizedBox(width: 8.0),
+          Expanded(
+            child: Text(text, style: const TextStyle(fontSize: 14, color: Colors.black87, height: 1.2)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Widget _buildPlanCard(BuildContext context, PlanModel plan, VoidCallback onSelect) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      decoration: BoxDecoration(
+        gradient: plan.backgroundGradient ?? const LinearGradient(colors: [Colors.white, Colors.grey]),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: plan.isPopular ? plan.primaryColor : Colors.grey.withOpacity(0.3),
+          width: plan.isPopular ? 1.5 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(color: Colors.grey.withOpacity(0.15), spreadRadius: 1, blurRadius: 8.0, offset: const Offset(0, 1)),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(15.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                      child: Icon(plan.icon, size: 24, color: plan.primaryColor),
+                    ),
+                    const SizedBox(width: 15),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(plan.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
+                          const SizedBox(height: 4),
+                          RichText(
+                            text: TextSpan(children: [
+                              TextSpan(text: plan.price, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: plan.primaryColor)),
+                              if (plan.subPrice.isNotEmpty)
+                                TextSpan(text: " / ${plan.subPrice}", style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                            ]),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 15),
+                const Divider(height: 1, color: Colors.black12),
+                const SizedBox(height: 15),
+                ...plan.features.map(_buildFeatureItem),
+                const SizedBox(height: 15),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: onSelect,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: plan.primaryColor,
+                      foregroundColor: Colors.white,
+                      elevation: 1.5,
+                      padding: const EdgeInsets.symmetric(vertical: 1),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text("CHOOSE PLAN", style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                )
+              ],
+            ),
+          ),
+          if (plan.isPopular && plan.badgeText != null)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                decoration: BoxDecoration(
+                  color: plan.primaryColor,
+                  borderRadius: const BorderRadius.only(topRight: Radius.circular(13), bottomLeft: Radius.circular(13)),
+                ),
+                child: Text(plan.badgeText!, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white)),
+              ),
+            ),
+        ],
       ),
     );
   }

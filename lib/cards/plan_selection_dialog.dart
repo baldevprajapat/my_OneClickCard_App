@@ -261,7 +261,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:visiting_card/cards/create_card_dialog.dart';
 
 // 1. Data Model for Plans
 class PlanModel {
@@ -408,17 +407,20 @@ class PlanSelectionDialog extends StatelessWidget {
     ),
   ];
 
-  // 3. Navigation Logic
-  void _openCreateCardDialog(BuildContext context, String planName) {
-    Navigator.of(context).pop(); // Close selection dialog
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return CreateCardDialog(
-          selectedPlan: planName,
-          onCardCreated: onCardCreated,
-        );
-      },
+  // ✨ NEW FUNCTION: Ye naya function add kiya hai
+  // Ye plan select karte hi parent screen ko data bhejega aur card banayega
+  void _handlePlanSelection(BuildContext context, PlanModel plan) {
+    // Determine details based on plan
+    bool isPremium = plan.title != 'Basic';
+    String tag1 = plan.title;
+    String tag2 = plan.isPopular ? "Popular" : "";
+
+    // Call the parent function
+    onCardCreated(
+      title: "My Business Card (${plan.title})",
+      tag1: tag1,
+      tag2: tag2,
+      isPremium: isPremium,
     );
   }
 
@@ -556,7 +558,10 @@ class PlanSelectionDialog extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () => _openCreateCardDialog(context, plan.title),
+
+                    // ✨ CHANGE: Yahan par purana function hata kar naya lagaya hai
+                    onPressed: () => _handlePlanSelection(context, plan),
+
                     style: ElevatedButton.styleFrom(
                       backgroundColor: plan.primaryColor,
                       foregroundColor: Colors.white,

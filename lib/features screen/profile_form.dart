@@ -81,8 +81,9 @@ class _profileFormState extends State<profileForm> {
                         color: Colors.black87,
                       ),
                     ),
+                    // cross icon press to redirect home screen
                     IconButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => Navigator.pushReplacementNamed(context, "/home"),
                       icon: const Icon(Icons.close, color: Colors.grey),
                     )
                   ],
@@ -153,7 +154,7 @@ class _profileFormState extends State<profileForm> {
                         // Return the File object or null
                         'imageFile': _selectedImage,
                       };
-                      Navigator.pop(context, data);
+                      Navigator.pushReplacementNamed(context, "/home");
                     }
                   },
                   style: ElevatedButton.styleFrom(
@@ -283,7 +284,7 @@ class _profileFormState extends State<profileForm> {
       IconData icon, String label, ImageSource source, Color color) {
     return InkWell(
       onTap: () {
-        Navigator.pop(context); // Close the bottom sheet
+       // Navigator.pushReplacementNamed(context, "/home"); // Close the bottom sheet
         _pickImage(source); // Call the picker logic
       },
       child: Column(
