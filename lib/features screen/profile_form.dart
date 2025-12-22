@@ -1,6 +1,8 @@
-import 'dart:io'; // Required for File handling
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart'; // Import Image Picker
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // Token lene ke liye
+import 'package:visiting_card/services/api_service.dart'; // Apni ApiService file import karein
 
 class profileForm extends StatefulWidget {
   final Color initialColor;
@@ -22,28 +24,83 @@ class _profileFormState extends State<profileForm> {
   final TextEditingController businessController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
 
-  // 1. Variable to hold the selected image file
   File? _selectedImage;
-
-  // 2. Image Picker instance
   final ImagePicker _picker = ImagePicker();
 
-  // 3. Function to pick image
+  // ✅ NEW: API Service Instance & Loading State
+  final ApiService _apiService = ApiService();
+  bool _isLoading = false;
+
   Future<void> _pickImage(ImageSource source) async {
     try {
       final XFile? pickedFile = await _picker.pickImage(
         source: source,
-        maxWidth: 600, // Optimize image size
+        maxWidth: 600,
         imageQuality: 85,
       );
-
       if (pickedFile != null) {
         setState(() {
           _selectedImage = File(pickedFile.path);
         });
+        Navigator.pop(context); // Close bottom sheet automatically
       }
     } catch (e) {
       debugPrint("Error picking image: $e");
+    }
+  }
+
+  // ✅ NEW: Save Profile Function
+  void _saveProfile() async {
+    if (_formKey.currentState!.validate()) {
+
+      // 1. Keyboard Hide karein
+      FocusScope.of(context).unfocus();
+
+      // 2. Loading Start
+      setState(() {
+        _isLoading = true;
+      });
+
+      // 3. Get User Token (Stored locally from Login/OTP screen)
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      String? token = prefs.getString('auth_token'); // Ensure ye key login time save hui ho
+
+      if (token == null) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("User not logged in!"), backgroundColor: Colors.red),
+        );
+        return;
+      }
+
+      // 4. Call API
+      final response = await _apiService.createProfile(
+        token: token,
+        name: nameController.text.trim(),
+        jobTitle: jobController.text.trim(),
+        businessName: businessController.text.trim(),
+        email: emailController.text.trim(),
+        imageFile: _selectedImage,
+      );
+
+      // 5. Loading Stop
+      setState(() {
+        _isLoading = false;
+      });
+
+      // 6. Handle Response
+      if (response['status'] == true || response['status'] == 'success') {
+        // Success
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(response['message'] ?? "Profile Created!"), backgroundColor: Colors.green),
+        );
+        Navigator.pushReplacementNamed(context, "/home");
+      } else {
+        // Error
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(response['message'] ?? "Failed to save profile"), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -57,7 +114,7 @@ class _profileFormState extends State<profileForm> {
             image: AssetImage('assets/background-bg.jpg'), fit: BoxFit.cover),
       ),
       child: Dialog(
-        insetPadding: const EdgeInsets.all(15), // Margin around the dialog
+        insetPadding: const EdgeInsets.all(15),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         backgroundColor: Colors.white,
         elevation: 5,
@@ -75,13 +132,8 @@ class _profileFormState extends State<profileForm> {
                   children: [
                     const Text(
                       "Profile Detail",
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
-                      ),
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black87),
                     ),
-                    // cross icon press to redirect home screen
                     IconButton(
                       onPressed: () => Navigator.pushReplacementNamed(context, "/home"),
                       icon: const Icon(Icons.close, color: Colors.grey),
@@ -90,7 +142,6 @@ class _profileFormState extends State<profileForm> {
                 ),
                 const SizedBox(height: 20),
 
-                // Profile Image Picker UI
                 _buildProfileImagePicker(themeColor),
 
                 const SizedBox(height: 20),
@@ -101,9 +152,7 @@ class _profileFormState extends State<profileForm> {
                   label: "Full Name",
                   icon: Icons.person_rounded,
                   themeColor: themeColor,
-                  validator: (value) => (value == null || value.isEmpty)
-                      ? 'Name is required'
-                      : null,
+                  validator: (value) => (value == null || value.isEmpty) ? 'Name is required' : null,
                 ),
 
                 _buildModernTextField(
@@ -111,8 +160,7 @@ class _profileFormState extends State<profileForm> {
                   label: "Job Title",
                   icon: Icons.work_rounded,
                   themeColor: themeColor,
-                  validator: (value) =>
-                      value!.isEmpty ? 'Job Title is required' : null,
+                  validator: (value) => value!.isEmpty ? 'Job Title is required' : null,
                 ),
 
                 _buildModernTextField(
@@ -120,8 +168,7 @@ class _profileFormState extends State<profileForm> {
                   label: "Business Name",
                   icon: Icons.business_rounded,
                   themeColor: themeColor,
-                  validator: (value) =>
-                      value!.isEmpty ? 'Business Name is required' : null,
+                  validator: (value) => value!.isEmpty ? 'Business Name is required' : null,
                 ),
 
                 _buildModernTextField(
@@ -131,45 +178,30 @@ class _profileFormState extends State<profileForm> {
                   themeColor: themeColor,
                   keyboardType: TextInputType.emailAddress,
                   validator: (value) {
-                    if (value == null || value.isEmpty)
-                      return 'Email is required';
-                    final emailRegex =
-                        RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                    if (value == null || value.isEmpty) return 'Email is required';
+                    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
                     return !emailRegex.hasMatch(value) ? 'Invalid email' : null;
                   },
                 ),
 
                 const SizedBox(height: 15),
 
-                // Save Button
+                // ✅ UPDATED: Save Button with Loader
                 ElevatedButton(
-                  onPressed: () {
-                    if (_formKey.currentState!.validate()) {
-                      // Return data map including the file path
-                      final data = {
-                        'name': nameController.text.trim(),
-                        'job': jobController.text.trim(),
-                        'business': businessController.text.trim(),
-                        'email': emailController.text.trim(),
-                        // Return the File object or null
-                        'imageFile': _selectedImage,
-                      };
-                      Navigator.pushReplacementNamed(context, "/home");
-                    }
-                  },
+                  onPressed: _isLoading ? null : _saveProfile, // Disable if loading
                   style: ElevatedButton.styleFrom(
                     backgroundColor: themeColor,
-                    foregroundColor: themeColor.computeLuminance() > 0.5
-                        ? Colors.black
-                        : Colors.white,
+                    foregroundColor: themeColor.computeLuminance() > 0.5 ? Colors.black : Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     elevation: 1,
                   ),
-                  child: const Text("Save Profile",
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: _isLoading
+                      ? const SizedBox(
+                      height: 20, width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)
+                  )
+                      : const Text("Save Profile", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 ),
               ],
             ),
@@ -179,45 +211,39 @@ class _profileFormState extends State<profileForm> {
     );
   }
 
-  // --- UI Components ---
+  // ... (Baaki ke widgets same rahenge: _buildProfileImagePicker, _showImageSourceBottomSheet, etc.)
 
-  // A- Updated Widget: Click anywhere on the image to open options
+  // NOTE: Paste your existing _buildProfileImagePicker, _showImageSourceBottomSheet,
+  // and _buildModernTextField functions here exactly as they were.
+
   Widget _buildProfileImagePicker(Color themeColor) {
     return Center(
       child: Column(
         children: [
-          // A- Wrapped the Stack in GestureDetector
           GestureDetector(
             onTap: () => _showImageSourceBottomSheet(themeColor),
             child: Stack(
               children: [
-                // 1. The Main Profile Image
                 Container(
-                  width: 100, // Slightly larger for better touch area
+                  width: 100,
                   height: 100,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Colors.grey[200],
                     border: Border.all(color: themeColor, width: 1.5),
-                    // Only add image decoration if an image is selected
                     image: _selectedImage != null
                         ? DecorationImage(
-                            fit: BoxFit.cover,
-                            image: FileImage(_selectedImage!),
-                          )
+                      fit: BoxFit.cover,
+                      image: FileImage(_selectedImage!),
+                    )
                         : null,
                   ),
-                  // If no image is selected, show the person icon as child
                   child: _selectedImage == null
-                      ? Icon(Icons.person_rounded,
-                          size: 60, color: Colors.black54)
+                      ? const Icon(Icons.person_rounded, size: 60, color: Colors.black54)
                       : null,
                 ),
-
-                // 2. The Camera Icon Badge
                 Positioned(
-                  bottom: 0,
-                  right: 0,
+                  bottom: 0, right: 0,
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
@@ -228,9 +254,7 @@ class _profileFormState extends State<profileForm> {
                     child: Icon(
                       Icons.camera_alt_rounded,
                       size: 15,
-                      color: themeColor.computeLuminance() > 0.5
-                          ? Colors.black54
-                          : Colors.white,
+                      color: themeColor.computeLuminance() > 0.5 ? Colors.black54 : Colors.white,
                     ),
                   ),
                 ),
@@ -238,16 +262,12 @@ class _profileFormState extends State<profileForm> {
             ),
           ),
           const SizedBox(height: 10),
-          const Text(
-            "Tap image to change",
-            style: TextStyle(color: Colors.grey, fontSize: 12),
-          )
+          const Text("Tap image to change", style: TextStyle(color: Colors.grey, fontSize: 12))
         ],
       ),
     );
   }
 
-  // 4. Bottom Sheet to choose between Camera and Gallery
   void _showImageSourceBottomSheet(Color themeColor) {
     showModalBottomSheet(
       context: context,
@@ -261,16 +281,13 @@ class _profileFormState extends State<profileForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Select Your Image",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text("Select Your Image", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 15),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _buildSourceButton(Icons.camera_alt, "Camera",
-                      ImageSource.camera, themeColor),
-                  _buildSourceButton(Icons.photo_library, "Gallery",
-                      ImageSource.gallery, themeColor),
+                  _buildSourceButton(Icons.camera_alt, "Camera", ImageSource.camera, themeColor),
+                  _buildSourceButton(Icons.photo_library, "Gallery", ImageSource.gallery, themeColor),
                 ],
               ),
             ],
@@ -280,12 +297,10 @@ class _profileFormState extends State<profileForm> {
     );
   }
 
-  Widget _buildSourceButton(
-      IconData icon, String label, ImageSource source, Color color) {
+  Widget _buildSourceButton(IconData icon, String label, ImageSource source, Color color) {
     return InkWell(
       onTap: () {
-       // Navigator.pushReplacementNamed(context, "/home"); // Close the bottom sheet
-        _pickImage(source); // Call the picker logic
+        _pickImage(source);
       },
       child: Column(
         children: [
@@ -295,9 +310,7 @@ class _profileFormState extends State<profileForm> {
             child: Icon(icon, color: color, size: 30),
           ),
           const SizedBox(height: 8),
-          Text(label,
-              style:
-                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+          Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
         ],
       ),
     );
@@ -322,8 +335,7 @@ class _profileFormState extends State<profileForm> {
           labelText: label,
           hintText: "Enter $label",
           prefixIcon: Icon(icon, color: Colors.grey[600], size: 22),
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+          contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
           filled: true,
           fillColor: Colors.grey[50],
           enabledBorder: OutlineInputBorder(

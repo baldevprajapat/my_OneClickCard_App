@@ -6,12 +6,16 @@ class ApiConstants {
   static const String loginEndpoint = "$baseUrl/auth/send_otp.php";
   static const String verifyOtpEndpoint = "$baseUrl/auth/verify_otp.php"; // Example
   static const String resendOtpEndpoint = "$baseUrl/auth/resend_otp.php"; // Example
-  static const String createPinEndpoint = "$baseUrl/auth/create_pin.php"; // Example
+  static const String createPinEndpoint = "$baseUrl/auth/create_pin.php"; // Example...............
   static const String changePinEndpoint = "$baseUrl/auth/change_pin.php"; // Example
   static const String sendOtpPinEndpoint = "$baseUrl/auth/send_otp.php";
   static const String forgotOtpEndpoint = "$baseUrl/auth/verify_otp.php"; // Example
   static const String resetPinEndpoint = "$baseUrl/auth/forgot_pin.php"; // Example
-  static const String createProfileEndpoint = "$baseUrl/profile/create_profile.php"; // Example
+  static const String createProfileEndpoint = "$baseUrl/profile/create_profile.php"; // Example..................
+  static const String createCardStep1Endpoint = "$baseUrl/card/create_step1.php"; // Example.................
+  static const String getPackagesEndpoint = "$baseUrl/packages/get_package.php"; // Example.................
+
+
   static const String getProfileEndpoint = "$baseUrl/profile/get_profile.php?user_id=13"; // Example
   static const String updateProfileEndpoint = "$baseUrl/profile/edit_profile.php?user_id=13&&name=Tushar"; // Example
 

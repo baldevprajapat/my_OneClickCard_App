@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import  'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:visiting_card/features%20screen/update_pin.dart';
@@ -81,7 +81,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // User Profile Card
+            // User Profile Card............
             Container(
               decoration: BoxDecoration(
                 border: Border.all(color: const Color(0xFFFFDB1D), width: 1.1),
@@ -116,6 +116,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Profile Picture
                         Container(
                           width: 60,
                           height: 60,
@@ -136,7 +137,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             children: [
                               _isEditing
                                   ? _buildEditableTextField(
-                                      _nameController, 'Your Full Name')
+                                      _nameController, 'Full Name')
                                   : Text(
                                       _nameController.text,
                                       style: const TextStyle(
@@ -149,7 +150,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               _isEditing
                                   ? _buildEditableTextField(
                                       _designationController,
-                                      'Your Designation')
+                                      'Job Title')
                                   : Text(
                                       _designationController
                                           .text, // Example Data
@@ -161,7 +162,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               const SizedBox(height: 2),
                               _isEditing
                                   ? _buildEditableTextField(
-                                      _companyController, 'Company Name')
+                                      _companyController, 'Business Name')
                                   : Text(
                                       _companyController.text, // Example Data
                                       style: TextStyle(

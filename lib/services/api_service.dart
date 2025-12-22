@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart'; // For debugPrint
 import 'api_constants.dart'; // Ensure this file exists
+import 'package:http_parser/http_parser.dart';
 
 class ApiService {
 
@@ -102,6 +104,63 @@ class ApiService {
     }
   }
 
+  // profile create function.
+
+  Future<Map<String, dynamic>> createProfile({
+    required String token,
+    required String name,
+    required String jobTitle,
+    required String businessName,
+    required String email,
+    File? imageFile,
+  }) async {
+    // 1. URL Setup (ApiConstants use karein)
+    var uri = Uri.parse(ApiConstants.createProfileEndpoint);
+
+    // 2. Multipart Request
+    var request = http.MultipartRequest('POST', uri);
+
+    // 3. Text Fields Add karein
+    request.fields['token'] = token;
+    request.fields['name'] = name;
+    request.fields['job_title'] = jobTitle;
+    request.fields['company'] = businessName;
+    request.fields['email'] = email;
+
+    // 4. Image File Add karein
+    if (imageFile != null) {
+      var stream = http.ByteStream(imageFile.openRead());
+      var length = await imageFile.length();
+
+      var multipartFile = http.MultipartFile(
+        'profile_image', // PHP key match honi chahiye
+        stream,
+        length,
+        filename: imageFile.path.split('/').last,
+      );
+      request.files.add(multipartFile);
+    }
+
+    try {
+      // 5. Send Request
+      var streamedResponse = await request.send();
+
+      // 6. Response Read karein
+      var response = await http.Response.fromStream(streamedResponse);
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      } else {
+        return {
+          "status": false,
+          "message": "Server Error: ${response.statusCode}"
+        };
+      }
+    } catch (e) {
+      return {"status": false, "message": "Connection Error: $e"};
+    }
+  }
+
   // 2. Update Location Function
   Future<Map<String, dynamic>> updateLocation(String userId, double lat, double lng) async {
     try {
@@ -121,6 +180,112 @@ class ApiService {
       return _processResponse(response);
     } catch (e) {
       return {'status': false, 'message': 'Internet Connection Error: $e'};
+    }
+  }
+
+  // ✅ NEW 1: Get Packages (Plans)
+  // ---------------------------------------------------------
+  Future<Map<String, dynamic>> getPackages() async {
+    try {
+      final response = await http.get(Uri.parse(ApiConstants.getPackagesEndpoint));
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      } else {
+        return {'status': false, 'message': 'Server Error: ${response.statusCode}'};
+      }
+    } catch (e) {
+      return {'status': false, 'message': 'Connection Error: $e'};
+    }
+  }
+
+  // ---------------------------------------------------------
+  // ✅ NEW 2: Create Card (Step 1 - Multipart Request)
+  // ---------------------------------------------------------
+  Future<Map<String, dynamic>> createCard({
+    required String token,
+    required String packageId,
+    // Step 1: Personal
+    required String fullName,
+    required String jobTitle,
+    required String mobileNumber,
+    File? ownerImage,
+    // Step 2: Business
+    required String businessName,
+    required String tagline,
+    required String email,
+    required String address,
+    File? businessLogo,
+    // Step 3: Theme & Media
+    required String primaryColor,
+    required String secondaryColor,
+    required String facebookLink,
+    required String instagramLink,
+    required String whatsappNumber,
+    File? videoFile,
+    List<File>? galleryImages, // List of images
+    // Step 4: Content (JSON Strings)
+    required String aboutSectionJson,
+    required String serviceSectionJson,
+  }) async {
+
+    var uri = Uri.parse(ApiConstants.createCardStep1Endpoint);
+    var request = http.MultipartRequest('POST', uri);
+
+    // --- 1. Add Text Fields ---
+    request.fields['token'] = token;
+    request.fields['package_id'] = packageId;
+
+    request.fields['full_name'] = fullName;
+    request.fields['job_title'] = jobTitle;
+    request.fields['mobile_number'] = mobileNumber;
+
+    request.fields['business_name'] = businessName;
+    request.fields['tagline'] = tagline;
+    request.fields['email'] = email;
+    request.fields['address'] = address;
+
+    request.fields['primary_color'] = primaryColor;
+    request.fields['secondary_color'] = secondaryColor;
+
+    request.fields['facebook_link'] = facebookLink;
+    request.fields['instagram_link'] = instagramLink;
+    request.fields['whatsapp_number'] = whatsappNumber;
+
+    // JSON Encoded Strings passed from UI
+    request.fields['about_section'] = aboutSectionJson;
+    request.fields['service_section'] = serviceSectionJson;
+
+    // --- 2. Add Single Files ---
+    if (ownerImage != null) {
+      request.files.add(await http.MultipartFile.fromPath('owner_image', ownerImage.path));
+    }
+    if (businessLogo != null) {
+      request.files.add(await http.MultipartFile.fromPath('business_logo', businessLogo.path));
+    }
+    if (videoFile != null) {
+      request.files.add(await http.MultipartFile.fromPath('video_file', videoFile.path));
+    }
+
+    // --- 3. Add Multiple Gallery Images ---
+    // Note: PHP mein name 'gallery_images[]' hona chahiye array ke liye
+    if (galleryImages != null && galleryImages.isNotEmpty) {
+      for (var img in galleryImages) {
+        request.files.add(await http.MultipartFile.fromPath(
+            'gallery_images[]', // PHP array syntax zaroori hai
+            img.path
+        ));
+      }
+    }
+
+    // --- 4. Send Request ---
+    try {
+      var streamedResponse = await request.send();
+      var response = await http.Response.fromStream(streamedResponse);
+
+      return _processResponse(response);
+    } catch (e) {
+      return {'status': false, 'message': 'Connection Error: $e'};
     }
   }
 

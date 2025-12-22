@@ -1062,6 +1062,9 @@
 //   }
 // }
 
+import 'dart:convert'; // 🔥 API CHANGE: For JSON
+import 'package:http/http.dart' as http; // 🔥 API CHANGE: For Network Requests
+import 'package:shared_preferences/shared_preferences.dart'; // 🔥 API CHANGE: For Token
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1071,9 +1074,11 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart'; // ✨ Essentia
 import 'package:visiting_card/About%20&%20Services/about_group.dart';
 import 'package:visiting_card/About%20&%20Services/content_preview_screen.dart';
 import 'package:visiting_card/About%20&%20Services/service_group.dart';
+import 'package:visiting_card/services/api_service.dart'; // ✅ Ye line zaroori hai
 
 // --- 1. DATA MODEL FOR PLANS ---
 class PlanModel {
+  final String id; // 🔥 API CHANGE: Added ID
   final String title;
   final String price;
   final String subPrice;
@@ -1085,6 +1090,7 @@ class PlanModel {
   final String? badgeText;
 
   PlanModel({
+    required this.id, // 🔥 API CHANGE
     required this.title,
     required this.price,
     this.subPrice = "",
@@ -1110,21 +1116,31 @@ class CompleteProfileScreen extends StatefulWidget {
   });
 
   @override
-  State<CompleteProfileScreen> createState() => _CompleteProfileScreenState();
+  State<CompleteProfileScreen> createState() => _CompleteProfileScreenState ();
 }
 
 class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   // --- WIZARD STATE ---
   int _currentStep = 0;
+  bool _isLoading = false; // 🔥 API CHANGE: Loading state variable
+
+  // ✅ NEW: Ye line copy-paste karein (Isi ki wajah se error hai)
+  final ApiService _apiService = ApiService();
 
   // Form Keys for Validation
   final _step1FormKey = GlobalKey<FormState>(); // Personal
   final _step2FormKey = GlobalKey<FormState>(); // Business Details
   final _step3FormKey = GlobalKey<FormState>(); // Theme & Media
 
+  // --- CHANGE 1: Define Keys for Scrolling Logic ---
+  final GlobalKey _socialToggleKey = GlobalKey(); // Key for the Button
+  final GlobalKey _socialLinksKey = GlobalKey();  // Key for the Content Box
+
   // --- CONTENT FORM STATE (For Step 4) ---
   final List<AboutGroup> aboutGroups = [AboutGroup()];
   final List<ServiceGroup> serviceGroups = [ServiceGroup()];
+
+  List<PlanModel> _apiPlans = []; // 🔥 API CHANGE: List to store fetched plans
 
   // Helper to split text into list
   List<String> _toList(String input) {
@@ -1159,9 +1175,44 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 
   bool _showSocialLinks = false;
 
+  // --- CHANGE 2: Function to Toggle and Auto-Scroll ---
+  void _handleSocialToggle() {
+    setState(() {
+      _showSocialLinks = !_showSocialLinks;
+    });
+
+    // Wait for the UI frame to update
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_showSocialLinks) {
+        // OPENING: Wait slightly for animation to start, then scroll to Links
+        Future.delayed(const Duration(milliseconds: 100), () {
+          if (_socialLinksKey.currentContext != null) {
+            Scrollable.ensureVisible(
+              _socialLinksKey.currentContext!,
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.easeInOut,
+              alignment: 0.0, // Aligns top of links to top of view
+            );
+          }
+        });
+      } else {
+        // CLOSING: Scroll back up to the Button/Header
+        if (_socialToggleKey.currentContext != null) {
+          Scrollable.ensureVisible(
+            _socialToggleKey.currentContext!,
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeInOut,
+          );
+        }
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    _fetchPackages(); // 🔥 API CHANGE: Fetch plans when screen loads
+
     if (widget.existingData != null) {
       final data = widget.existingData!;
       _fullNameController.text = data['fullName'] ?? '';
@@ -1182,6 +1233,59 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       if (data['secondaryColor'] != null) _secondaryColor = Color(int.parse(data['secondaryColor']));
     }
   }
+
+  // 🔥 API CHANGE START: Fetch Packages Function
+  // -----------------------------------------------------------
+  Future<void> _fetchPackages() async {
+    const String url = "http://oneclickcard.in/api/endpoints/packages/get_package.php";
+    try {
+      final response = await http.get(Uri.parse(url));
+
+      if (response.statusCode == 200) {
+        final jsonResponse = json.decode(response.body);
+
+        if (jsonResponse['status'] == true) {
+          List<dynamic> data = jsonResponse['data']; // Assuming 'data' holds the array
+
+          setState(() {
+            _apiPlans = data.map((item) {
+              // Map API Data to PlanModel
+              // Logic to assign Colors/Icons based on Plan Name/Price (Optional customization)
+              Color pColor = Colors.blue;
+              IconData pIcon = FontAwesomeIcons.box;
+
+              String titleLower = item['package_name'].toString().toLowerCase();
+              if(titleLower.contains('basic')) { pColor = const Color(0xFF607D8B); pIcon = Icons.credit_card; }
+              else if(titleLower.contains('advance')) { pColor = const Color(0xFF009688); pIcon = FontAwesomeIcons.rocket; }
+              else if(titleLower.contains('premium')) { pColor = const Color(0xFF673AB7); pIcon = FontAwesomeIcons.diamond; }
+              else if(titleLower.contains('platinum')) { pColor = const Color(0xFFFF6F00); pIcon = FontAwesomeIcons.crown; }
+
+              return PlanModel(
+                id: item['id'].toString(),
+                title: item['package_name'],
+                price: "₹${item['price']}", // Assuming currency is INR
+                subPrice: item['duration'] ?? "Yearly",
+                features: (item['description'] as String).split(','), // Assuming CSV string
+                primaryColor: pColor,
+                icon: pIcon,
+                isPopular: titleLower.contains('premium') || titleLower.contains('platinum'),
+                badgeText: titleLower.contains('premium') ? 'Most Popular' : null,
+              );
+            }).toList();
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint("Error fetching packages: $e");
+      // Fallback to static plans if API fails
+      setState(() {
+        _apiPlans = _PlanSelectionWidget.plans;
+      });
+    }
+  }
+  // -----------------------------------------------------------
+  // 🔥 API CHANGE END
+  // ----
 
   @override
   void dispose() {
@@ -1237,61 +1341,122 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   }
 
   // --- FINAL SUBMIT FUNCTION ---
-  void _finalSubmit(PlanModel selectedPlan) {
-    final aboutData = aboutGroups
-        .map((g) => {
-      "heading": g.headingController.text.trim(),
-      "content": g.contentController.text.trim(),
-    })
-        .where((g) => (g["heading"] as String).isNotEmpty || (g["content"] as String).isNotEmpty)
-        .toList();
-
-    final servicesData = serviceGroups
-        .map((g) => {
-      "heading": g.headingController.text.trim(),
-      "items": _toList(g.itemsController.text),
-    })
-        .where((g) => (g["heading"] as String).isNotEmpty)
-        .toList();
-
-    bool isPremium = selectedPlan.title != 'Basic';
-    String tag1 = selectedPlan.title;
-    String tag2 = selectedPlan.isPopular ? "Popular" : "";
-
-    final profileData = {
-      'cardTitle': "My Business Card (${selectedPlan.title})",
-      'tag1': tag1,
-      'tag2': tag2,
-      'isPremium': isPremium,
-      // Step 1: Personal
-      'fullName': _fullNameController.text,
-      'jobTitle': _jobTitleController.text,
-      'mobile': _mobileController.text,
-      'ownerImagePath': _ownerImage?.path,
-      // Step 2: Business
-      'business': _companyController.text,
-      'tagline': _taglineController.text,
-      'email': _emailController.text,
-      'address': _addressController.text,
-      'businessLogoPath': _businessLogo?.path,
-      // Step 3: Theme & Media
-      'primaryColor': _primaryColor.value.toString(),
-      'secondaryColor': _secondaryColor.value.toString(),
-      'galleryImages': _galleryPhotos?.map((e) => e.path).toList(),
-      'videoPath': _galleryVideo?.path,
-      'facebook': _facebookController.text,
-      'instagram': _instagramController.text,
-      'whatsapp': _whatsappController.text,
-      // Step 4: Content
-      'aboutGroups': aboutData,
-      'serviceGroups': servicesData,
-    };
-
-    widget.onCardCreated?.call(profileData);
-    Navigator.pop(context);
-  }
+  // void _finalSubmit(PlanModel selectedPlan) {
+  //   final aboutData = aboutGroups
+  //       .map((g) => {
+  //     "heading": g.headingController.text.trim(),
+  //     "content": g.contentController.text.trim(),
+  //   })
+  //       .where((g) => (g["heading"] as String).isNotEmpty || (g["content"] as String).isNotEmpty)
+  //       .toList();
+  //
+  //   final servicesData = serviceGroups
+  //       .map((g) => {
+  //     "heading": g.headingController.text.trim(),
+  //     "items": _toList(g.itemsController.text),
+  //   })
+  //       .where((g) => (g["heading"] as String).isNotEmpty)
+  //       .toList();
+  //
+  //   bool isPremium = selectedPlan.title != 'Basic';
+  //   String tag1 = selectedPlan.title;
+  //   String tag2 = selectedPlan.isPopular ? "Popular" : "";
+  //
+  //   final profileData = {
+  //     'cardTitle': "My Business Card (${selectedPlan.title})",
+  //     'tag1': tag1,
+  //     'tag2': tag2,
+  //     'isPremium': isPremium,
+  //     // Step 1: Personal
+  //     'fullName': _fullNameController.text,
+  //     'jobTitle': _jobTitleController.text,
+  //     'mobile': _mobileController.text,
+  //     'ownerImagePath': _ownerImage?.path,
+  //     // Step 2: Business
+  //     'business': _companyController.text,
+  //     'tagline': _taglineController.text,
+  //     'email': _emailController.text,
+  //     'address': _addressController.text,
+  //     'businessLogoPath': _businessLogo?.path,
+  //     // Step 3: Theme & Media
+  //     'primaryColor': _primaryColor.value.toString(),
+  //     'secondaryColor': _secondaryColor.value.toString(),
+  //     'galleryImages': _galleryPhotos?.map((e) => e.path).toList(),
+  //     'videoPath': _galleryVideo?.path,
+  //     'facebook': _facebookController.text,
+  //     'instagram': _instagramController.text,
+  //     'whatsapp': _whatsappController.text,
+  //     // Step 4: Content
+  //     'aboutGroups': aboutData,
+  //     'serviceGroups': servicesData,
+  //   };
+  //
+  //   widget.onCardCreated?.call(profileData);
+  //   Navigator.pop(context);
+  // }
 
   // --- PREVIEW FUNCTION ---
+
+  void _finalSubmit(PlanModel selectedPlan) async {
+    setState(() => _isLoading = true);
+
+    // 1. Prepare JSON Data
+    final aboutData = jsonEncode(aboutGroups.map((g) => {
+      "heading": g.headingController.text.trim(),
+      "content": g.contentController.text.trim(),
+    }).toList());
+
+    final servicesData = jsonEncode(serviceGroups.map((g) => {
+      "heading": g.headingController.text.trim(),
+      "items": _toList(g.itemsController.text),
+    }).toList());
+
+    // 2. Convert XFile list to File list (Gallery)
+    List<File>? galleryFiles;
+    if (_galleryPhotos != null) {
+      galleryFiles = _galleryPhotos!.map((e) => File(e.path)).toList();
+    }
+
+    // 3. Get Token
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    String? token = prefs.getString('auth_token');
+
+    if (token != null) {
+      // 4. Call API Service
+      final response = await _apiService.createCard(
+        token: token,
+        packageId: selectedPlan.id, // API se aaya hua ID
+        fullName: _fullNameController.text,
+        jobTitle: _jobTitleController.text,
+        mobileNumber: _mobileController.text,
+        ownerImage: _ownerImage,
+        businessName: _companyController.text,
+        tagline: _taglineController.text,
+        email: _emailController.text,
+        address: _addressController.text,
+        businessLogo: _businessLogo,
+        primaryColor: _primaryColor.value.toString(),
+        secondaryColor: _secondaryColor.value.toString(),
+        facebookLink: _facebookController.text,
+        instagramLink: _instagramController.text,
+        whatsappNumber: _whatsappController.text,
+        videoFile: _galleryVideo,
+        galleryImages: galleryFiles,
+        aboutSectionJson: aboutData,
+        serviceSectionJson: servicesData,
+      );
+
+      setState(() => _isLoading = false);
+
+      if (response['status'] == true) {
+        // Success Logic
+        widget.onCardCreated?.call(response);
+        Navigator.pop(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(response['message'])));
+      }
+    }
+  }
   void _previewContent() {
     final aboutData = aboutGroups
         .map((g) => {
@@ -1330,413 +1495,457 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          image: DecorationImage(image: AssetImage('assets/background-bg.jpg'), fit: BoxFit.cover),
-        ),
-
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                child: Text(
-                  widget.isFullAccess ? 'Card Form' : 'Card Form',
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
-                ),
-              ),
-
-              Expanded(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 5.0),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.95),
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 8.0)],
-                    // gradient: const LinearGradient(
-                    //   colors: [Color(0xFFFFFCF4), Color(0xFFFDE4BB)],
-                    //   begin: Alignment.topCenter,
-                    //   end: Alignment.bottomCenter,
-                    //   stops: [0.5, 1.0],
-                    // ),
+      body: Stack(  // 🔥 API CHANGE: Wrapped in Stack for Loading Overlay
+        children:[
+          Container(
+          decoration: const BoxDecoration(
+            image: DecorationImage(image: AssetImage('assets/background-bg.jpg'), fit: BoxFit.cover),
+          ),
+        
+          child: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  child: Text(
+                    widget.isFullAccess ? 'Card Form' : 'Card Form',
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
                   ),
-                  child: Theme(
-                    data: Theme.of(context).copyWith(
-                      colorScheme: const ColorScheme.light(primary: Color(
-                          0xFFE8C200),),
-                      // Customize canvas color to avoid default stepper background issues
-                      canvasColor: Colors.transparent,
+                ),
+        
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 5.0),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.95),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 8.0)],
+                      // gradient: const LinearGradient(
+                      //   colors: [Color(0xFFFFFCF4), Color(0xFFFDE4BB)],
+                      //   begin: Alignment.topCenter,
+                      //   end: Alignment.bottomCenter,
+                      //   stops: [0.5, 1.0],
+                      // ),
                     ),
-                    child: Stepper(
-                      onStepTapped: (index) => setState(() => _currentStep = index),
-                      // ✨ KEY CHANGE: Custom Icon Builder Logic
-                      stepIconBuilder: (stepIndex, stepState) {
-                        // 1. Define Icons
-                        IconData stepIcon;
-                        switch (stepIndex) {
-                          case 0: stepIcon = FontAwesomeIcons.user; break;
-                          case 1: stepIcon = FontAwesomeIcons.building; break;
-                          case 2: stepIcon = FontAwesomeIcons.palette; break;
-                          case 3: stepIcon = FontAwesomeIcons.fileLines; break;
-                          case 4: stepIcon = FontAwesomeIcons.creditCard; break;
-                          default: stepIcon = Icons.circle;
-                        }
-
-                        // 2. Define Colors based on Focus/State
-                        Color circleColor;
-                        Color iconColor;
-
-                        if (_currentStep == stepIndex) {
-                          // Selected/Active (Focus)
-                          circleColor = const Color(0xFFFFD70B); // Bright Yellow
-                          iconColor = Colors.black;
-                        } else if (_currentStep > stepIndex) {
-                          // Completed
-                          circleColor = const Color(0xFFFFD700);
-                          iconColor = Colors.white;
-                        } else {
-                          // Inactive
-                          circleColor = Colors.grey.shade300;
-                          iconColor = Colors.grey.shade700;
-                        }
-
-                        // 3. Return the Circle Container
-                        return Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: circleColor,
-                            shape: BoxShape.circle,
-                            boxShadow: _currentStep == stepIndex
-                                ? [BoxShadow(color: Colors.orange.withOpacity(0.5), blurRadius: 6, spreadRadius: 2)]
-                                : null,
-                          ),
-                          child: Center(
-                            child: Icon(stepIcon, size: 18, color: iconColor),
-                          ),
-                        );
-                      },
-
-                      type: StepperType.horizontal,
-                      physics: const ClampingScrollPhysics(),
-                      currentStep: _currentStep,
-                      elevation: 0,
-
-                      // Controls (Buttons)
-                      controlsBuilder: (context, details) {
-                        if (_currentStep == 4) {
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 10.0),
-                            child: OutlinedButton(
-                              onPressed: details.onStepCancel,
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(double.infinity, 45),
-                                side: const BorderSide(color: Colors.black54),
-                              ),
-                              child: const Text("BACK TO CONTENT", style: TextStyle(color: Colors.black87)),
+                    child: Theme(
+                      data: Theme.of(context).copyWith(
+                        colorScheme: const ColorScheme.light(primary: Color(
+                            0xFFE8C200),),
+                        // Customize canvas color to avoid default stepper background issues
+                        canvasColor: Colors.transparent,
+                      ),
+                      child: Stepper(
+                        onStepTapped: (index) => setState(() => _currentStep = index),
+                        // ✨ KEY CHANGE: Custom Icon Builder Logic
+                        stepIconBuilder: (stepIndex, stepState) {
+                          // 1. Define Icons
+                          IconData stepIcon;
+                          switch (stepIndex) {
+                            case 0: stepIcon = FontAwesomeIcons.user; break;
+                            case 1: stepIcon = FontAwesomeIcons.building; break;
+                            case 2: stepIcon = FontAwesomeIcons.palette; break;
+                            case 3: stepIcon = FontAwesomeIcons.fileLines; break;
+                            case 4: stepIcon = FontAwesomeIcons.creditCard; break;
+                            default: stepIcon = Icons.circle;
+                          }
+        
+                          // 2. Define Colors based on Focus/State
+                          Color circleColor;
+                          Color iconColor;
+        
+                          if (_currentStep == stepIndex) {
+                            // Selected/Active (Focus)
+                            circleColor = const Color(0xFFFFD70B); // Bright Yellow
+                            iconColor = Colors.black;
+                          } else if (_currentStep > stepIndex) {
+                            // Completed
+                            circleColor = const Color(0xFFFFD700);
+                            iconColor = Colors.white;
+                          } else {
+                            // Inactive
+                            circleColor = Colors.grey.shade300;
+                            iconColor = Colors.grey.shade700;
+                          }
+        
+                          // 3. Return the Circle Container
+                          return Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: circleColor,
+                              shape: BoxShape.circle,
+                              boxShadow: _currentStep == stepIndex
+                                  ? [BoxShadow(color: Colors.orange.withOpacity(0.5), blurRadius: 6, spreadRadius: 2)]
+                                  : null,
+                            ),
+                            child: Center(
+                              child: Icon(stepIcon, size: 18, color: iconColor),
                             ),
                           );
-                        }
-
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 30.0),
-                          child: Row(
-                            children: [
-                              if (_currentStep != 0)
+                        },
+        
+                        type: StepperType.horizontal,
+                        physics: const ClampingScrollPhysics(),
+                        currentStep: _currentStep,
+                        elevation: 0,
+        
+                        // Controls (Buttons)
+                        controlsBuilder: (context, details) {
+                          if (_currentStep == 4) {
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 10.0),
+                              child: OutlinedButton(
+                                onPressed: details.onStepCancel,
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(double.infinity, 45),
+                                  side: const BorderSide(color: Colors.black54),
+                                ),
+                                child: const Text("BACK TO CONTENT", style: TextStyle(color: Colors.black87)),
+                              ),
+                            );
+                          }
+        
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 30.0),
+                            child: Row(
+                              children: [
+                                if (_currentStep != 0)
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: details.onStepCancel,
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(vertical: 15),
+                                        side: const BorderSide(color: Colors.black54),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                      child: const Text("BACK", style: TextStyle(color: Colors.black87)),
+                                    ),
+                                  ),
+        
+                                if (_currentStep != 0) const SizedBox(width: 15),
+        
                                 Expanded(
-                                  child: OutlinedButton(
-                                    onPressed: details.onStepCancel,
-                                    style: OutlinedButton.styleFrom(
+                                  child: ElevatedButton(
+                                    onPressed: details.onStepContinue,
+                                    style: ElevatedButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(vertical: 15),
-                                      side: const BorderSide(color: Colors.black54),
+                                      backgroundColor: const Color(0xFFFFDB1D),
+                                      foregroundColor: Colors.black,
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                     ),
-                                    child: const Text("BACK", style: TextStyle(color: Colors.black87)),
+                                    child: Text(
+                                      _currentStep == 3 ? "SELECT PLAN" : "NEXT STEP",
+                                      style: const TextStyle(fontWeight: FontWeight.bold),
+                                    ),
                                   ),
                                 ),
-
-                              if (_currentStep != 0) const SizedBox(width: 15),
-
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: details.onStepContinue,
-                                  style: ElevatedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(vertical: 15),
-                                    backgroundColor: const Color(0xFFFFDB1D),
-                                    foregroundColor: Colors.black,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                  ),
-                                  child: Text(
-                                    _currentStep == 3 ? "SELECT PLAN" : "NEXT STEP",
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-
-                      onStepContinue: () {
-                        if (_currentStep == 0) {
-                          if (_step1FormKey.currentState!.validate()) setState(() => _currentStep = 1);
-                        } else if (_currentStep == 1) {
-                          if (_step2FormKey.currentState!.validate()) setState(() => _currentStep = 2);
-                        } else if (_currentStep == 2) {
-                          if (_step3FormKey.currentState!.validate()) setState(() => _currentStep = 3);
-                        } else if (_currentStep == 3) {
-                          setState(() => _currentStep = 4);
-                        }
-                      },
-                      onStepCancel: () {
-                        if (_currentStep > 0) setState(() => _currentStep -= 1);
-                      },
-
-                      steps: [
-                        // --- STEP 0: PERSONAL ---
-                        Step(
-                          state: _currentStep > 0 ? StepState.complete : StepState.indexed,
-                          isActive: _currentStep >= 0,
-                          title: const SizedBox.shrink(), // Hides Text Title
-                          content: Form(
-                            key: _step1FormKey,
-                            child: Column(
-                              children: [
-                                const SizedBox(height: 10),
-                                _buildOwnerImageButton(),
-                                const SizedBox(height: 20),
-                                _buildLabel('Owner Name *'),
-                                _buildTextField(_fullNameController, 'Enter Name', (v) => v!.isEmpty ? 'Required' : null),
-                                _buildLabel('Job Title'),
-                                _buildTextField(_jobTitleController, 'Job Title', null),
-                                if (widget.isFullAccess) ...[
-                                  _buildLabel('Mobile Number'),
-                                  _buildNumberField(_mobileController, 'Enter Mobile Number', (val) {
-                                    if (val == null || val.isEmpty) return 'Required';
-                                    if (val.length != 10) return 'Must be exactly 10 digits';
-                                    return null;
-                                  }),
-                                ],
                               ],
                             ),
-                          ),
-                        ),
-
-                        // --- STEP 1: BUSINESS ---
-                        Step(
-                          state: _currentStep > 1 ? StepState.complete : StepState.indexed,
-                          isActive: _currentStep >= 1,
-                          title: const SizedBox.shrink(), // Hides Text Title
-                          content: Form(
-                            key: _step2FormKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Center(child: _buildBusinessLogoHeader()),
-                                const SizedBox(height: 15),
-                                _buildLabel('Business Name'),
-                                _buildTextField(_companyController, 'Tech Solutions', (v) => v!.isEmpty ? 'Required' : null),
-                                _buildLabel('Business Tagline'),
-                                _buildTextField(_taglineController, 'Your Tagline', null),
-                                _buildLabel('Email'),
-                                _buildTextField(_emailController, 'business@mail.com', (v) => v!.isNotEmpty && !v.contains('@') ? 'Invalid' : null),
-                                if (widget.isFullAccess) ...[
-                                  _buildLabel('Address'),
-                                  _buildTextField(_addressController, '123 Street, City', null, TextInputType.streetAddress, 2),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        // --- STEP 2: THEME & MEDIA ---
-                        Step(
-                          state: _currentStep > 2 ? StepState.complete : StepState.indexed,
-                          isActive: _currentStep >= 2,
-                          title: const SizedBox.shrink(), // Hides Text Title
-                          content: Form(
-                            key: _step3FormKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text("Card Appearance", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 10),
-                                _buildColorPicker("Primary Color", _primaryColor, (c) => setState(() => _primaryColor = c)),
-                                const SizedBox(height: 10),
-                                _buildColorPicker("Secondary Color", _secondaryColor, (c) => setState(() => _secondaryColor = c)),
-                                const SizedBox(height: 20),
-                                const Divider(),
-                                const SizedBox(height: 10),
-                                const Text("Gallery & Video", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: _buildMediaButton(
-                                          icon: Icons.image,
-                                          label: _galleryPhotos == null ? 'Add Photos' : '${_galleryPhotos!.length} Photos',
-                                          isSelected: _galleryPhotos != null,
-                                          onTap: _pickCardPhotos
-                                      ),
-                                    ),
-                                    const SizedBox(width: 15),
-                                    Expanded(
-                                      child: _buildMediaButton(
-                                          icon: Icons.video_collection,
-                                          label: _galleryVideo == null ? 'Add Video' : 'Video Added',
-                                          isSelected: _galleryVideo != null,
-                                          onTap: _pickCardVideo
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 20),
-                                const Divider(),
-                                const SizedBox(height: 10),
-                                const Text("Social Links", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  onPressed: () => setState(() => _showSocialLinks = !_showSocialLinks),
-                                  icon: Icon(_showSocialLinks ? Icons.keyboard_arrow_up : Icons.link),
-                                  label: Text(_showSocialLinks ? "Hide Social Links" : "Add Social Media Links"),
-                                  style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 45), foregroundColor: Colors.black87),
-                                ),
-                                if (_showSocialLinks) ...[
+                          );
+                        },
+        
+                        onStepContinue: () {
+                          if (_currentStep == 0) {
+                            if (_step1FormKey.currentState!.validate()) setState(() => _currentStep = 1);
+                          } else if (_currentStep == 1) {
+                            if (_step2FormKey.currentState!.validate()) setState(() => _currentStep = 2);
+                          } else if (_currentStep == 2) {
+                            if (_step3FormKey.currentState!.validate()) setState(() => _currentStep = 3);
+                          } else if (_currentStep == 3) {
+                            setState(() => _currentStep = 4);
+                          }
+                        },
+                        onStepCancel: () {
+                          if (_currentStep > 0) setState(() => _currentStep -= 1);
+                        },
+        
+                        steps: [
+                          // --- STEP 0: PERSONAL ---
+                          Step(
+                            state: _currentStep > 0 ? StepState.complete : StepState.indexed,
+                            isActive: _currentStep >= 0,
+                            title: const SizedBox.shrink(), // Hides Text Title
+                            content: Form(
+                              key: _step1FormKey,
+                              child: Column(
+                                children: [
                                   const SizedBox(height: 10),
-                                  _buildSocialField('Facebook URL', _facebookController, FontAwesomeIcons.facebook, const Color(0xFF1877F2)),
-                                  _buildSocialField('Instagram Handle', _instagramController, FontAwesomeIcons.instagram, const Color(0xFFE4405F)),
-                                  const SizedBox(height: 15),
-                                  _buildNumberField(_whatsappController, 'WhatsApp Number', (val) {
-                                    if (val!.isNotEmpty && val.length != 10) return 'Must be 10 digits';
-                                    return null;
-                                  }, icon: FontAwesomeIcons.whatsapp, iconColor: const Color(0xFF25D366)),
+                                  _buildOwnerImageButton(),
+                                  const SizedBox(height: 20),
+                                  _buildLabel('Owner Name *'),
+                                  _buildTextField(_fullNameController, 'Enter Name', (v) => v!.isEmpty ? 'Required' : null),
+                                  _buildLabel('Job Title'),
+                                  _buildTextField(_jobTitleController, 'Job Title', null),
+                                  if (widget.isFullAccess) ...[
+                                    _buildLabel('Mobile Number'),
+                                    _buildNumberField(_mobileController, 'Enter Mobile Number', (val) {
+                                      if (val == null || val.isEmpty) return 'Required';
+                                      if (val.length != 10) return 'Must be exactly 10 digits';
+                                      return null;
+                                    }),
+                                  ],
                                 ],
+                              ),
+                            ),
+                          ),
+        
+                          // --- STEP 1: BUSINESS ---
+                          Step(
+                            state: _currentStep > 1 ? StepState.complete : StepState.indexed,
+                            isActive: _currentStep >= 1,
+                            title: const SizedBox.shrink(), // Hides Text Title
+                            content: Form(
+                              key: _step2FormKey,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Center(child: _buildBusinessLogoHeader()),
+                                  const SizedBox(height: 15),
+                                  _buildLabel('Business Name'),
+                                  _buildTextField(_companyController, 'Tech Solutions', (v) => v!.isEmpty ? 'Required' : null),
+                                  _buildLabel('Business Tagline'),
+                                  _buildTextField(_taglineController, 'Your Tagline', null),
+                                  _buildLabel('Email'),
+                                  _buildTextField(_emailController, 'business@mail.com', (v) => v!.isNotEmpty && !v.contains('@') ? 'Invalid' : null),
+                                  if (widget.isFullAccess) ...[
+                                    _buildLabel('Address'),
+                                    _buildTextField(_addressController, '123 Street, City', null, TextInputType.streetAddress, 2),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+        
+                          // --- STEP 2: THEME & MEDIA ---
+                          Step(
+                            state: _currentStep > 2 ? StepState.complete : StepState.indexed,
+                            isActive: _currentStep >= 2,
+                            title: const SizedBox.shrink(), // Hides Text Title
+                            content: Form(
+                              key: _step3FormKey,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text("Card Appearance", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 10),
+                                  _buildColorPicker("Primary Color", _primaryColor, (c) => setState(() => _primaryColor = c)),
+                                  const SizedBox(height: 10),
+                                  _buildColorPicker("Secondary Color", _secondaryColor, (c) => setState(() => _secondaryColor = c)),
+                                  const SizedBox(height: 20),
+                                  const Divider(),
+                                  const SizedBox(height: 10),
+                                  const Text("Gallery & Video", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _buildMediaButton(
+                                            icon: Icons.image,
+                                            label: _galleryPhotos == null ? 'Add Photos' : '${_galleryPhotos!.length} Photos',
+                                            isSelected: _galleryPhotos != null,
+                                            onTap: _pickCardPhotos
+                                        ),
+                                      ),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: _buildMediaButton(
+                                            icon: Icons.video_collection,
+                                            label: _galleryVideo == null ? 'Add Video' : 'Video Added',
+                                            isSelected: _galleryVideo != null,
+                                            onTap: _pickCardVideo
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 20),
+                                  const Divider(),
+                                  const SizedBox(height: 10),
+                                  const Text("Social Links", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    key: _socialToggleKey, // Assign Toggle Key here
+                                    child: OutlinedButton.icon(
+                                      onPressed: _handleSocialToggle, // Call the new function
+                                      icon: Icon(_showSocialLinks ? Icons.keyboard_arrow_up : Icons.link),
+                                      label: Text(_showSocialLinks ? "Hide Social Links" : "Add Social Media Links"),
+                                      style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 45), foregroundColor: Colors.black87),
+                                    ),
+                                  ),
+        
+                                  AnimatedCrossFade(
+                                    firstChild: const SizedBox(width: double.infinity), // Hidden State (Empty)
+                                    secondChild: Column( // Visible State
+                                      children: [
+                                        const SizedBox(height: 10),
+                                        _buildSocialField('Facebook URL', _facebookController, FontAwesomeIcons.facebook, const Color(0xFF1877F2)),
+                                        _buildSocialField('Instagram Handle', _instagramController, FontAwesomeIcons.instagram, const Color(0xFFE4405F)),
+                                        const SizedBox(height: 15),
+                                        _buildNumberField(_whatsappController, 'WhatsApp Number', (val) {
+                                          if (val!.isNotEmpty && val.length != 10) return 'Must be 10 digits';
+                                          return null;
+                                        }, icon: FontAwesomeIcons.whatsapp, iconColor: const Color(0xFF25D366)),
+                                      ],
+                                    ),
+                                    crossFadeState: _showSocialLinks ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+                                    duration: const Duration(milliseconds: 700),
+                                    sizeCurve: Curves.easeInOutQuart, // Smooth Slide Curve
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+        
+                          // --- STEP 3: CONTENT ---
+                          Step(
+                            state: _currentStep > 3 ? StepState.complete : StepState.indexed,
+                            isActive: _currentStep >= 3,
+                            title: const SizedBox.shrink(), // Hides Text Title
+                            content: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text("About Section", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 8),
+                                ...List.generate(aboutGroups.length, (index) {
+                                  final group = aboutGroups[index];
+                                  return Card(
+                                    color: Colors.grey[50],
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: Column(
+                                        children: [
+                                          _buildTextField(group.headingController, "Heading (e.g. Our Journey)", null),
+                                          const SizedBox(height: 8),
+                                          _buildTextField(group.contentController, "Content description...", null, TextInputType.multiline, 3),
+                                          if (aboutGroups.length > 1)
+                                            Align(
+                                              alignment: Alignment.centerRight,
+                                              child: TextButton(
+                                                onPressed: () => setState(() => aboutGroups.removeAt(index)),
+                                                child: const Text("Remove", style: TextStyle(color: Colors.red)),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }),
+                                TextButton.icon(
+                                  onPressed: () => setState(() => aboutGroups.add(AboutGroup())),
+                                  icon: const Icon(Icons.add),
+                                  label: const Text("Add Another Section"),
+                                ),
+                                const Divider(height: 30),
+                                const Text("Services Section", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 8),
+                                ...List.generate(serviceGroups.length, (index) {
+                                  final group = serviceGroups[index];
+                                  return Card(
+                                    color: Colors.grey[50],
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: Column(
+                                        children: [
+                                          _buildTextField(group.headingController, "Category (e.g. For Men)", null),
+                                          const SizedBox(height: 8),
+                                          _buildTextField(group.itemsController, "Items (one per line)", null, TextInputType.multiline, 3),
+                                          if (serviceGroups.length > 1)
+                                            Align(
+                                              alignment: Alignment.centerRight,
+                                              child: TextButton(
+                                                onPressed: () => setState(() => serviceGroups.removeAt(index)),
+                                                child: const Text("Remove", style: TextStyle(color: Colors.red)),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }),
+                                TextButton.icon(
+                                  onPressed: () => setState(() => serviceGroups.add(ServiceGroup())),
+                                  icon: const Icon(Icons.add),
+                                  label: const Text("Add Service Category"),
+                                ),
+                                const SizedBox(height: 20),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: _previewContent,
+                                    icon: const Icon(Icons.visibility),
+                                    label: const Text("PREVIEW WEBSITE"),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.black87,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                        ),
+        
+                          // --- STEP 4: PLANS ---
+                          Step(
+                            state: _currentStep == 4 ? StepState.editing : StepState.indexed,
+                            isActive: _currentStep >= 4,
+                            title: const SizedBox.shrink(), // Hides Text Title
+                            content: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text("Choose Your Plan", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                                const Text("Select the best plan to publish your card", style: TextStyle(color: Colors.grey)),
+                                const SizedBox(height: 20),
 
-                        // --- STEP 3: CONTENT ---
-                        Step(
-                          state: _currentStep > 3 ? StepState.complete : StepState.indexed,
-                          isActive: _currentStep >= 3,
-                          title: const SizedBox.shrink(), // Hides Text Title
-                          content: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text("About Section", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 8),
-                              ...List.generate(aboutGroups.length, (index) {
-                                final group = aboutGroups[index];
-                                return Card(
-                                  color: Colors.grey[50],
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Column(
-                                      children: [
-                                        _buildTextField(group.headingController, "Heading (e.g. Our Journey)", null),
-                                        const SizedBox(height: 8),
-                                        _buildTextField(group.contentController, "Content description...", null, TextInputType.multiline, 3),
-                                        if (aboutGroups.length > 1)
-                                          Align(
-                                            alignment: Alignment.centerRight,
-                                            child: TextButton(
-                                              onPressed: () => setState(() => aboutGroups.removeAt(index)),
-                                              child: const Text("Remove", style: TextStyle(color: Colors.red)),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              }),
-                              TextButton.icon(
-                                onPressed: () => setState(() => aboutGroups.add(AboutGroup())),
-                                icon: const Icon(Icons.add),
-                                label: const Text("Add Another Section"),
-                              ),
-                              const Divider(height: 30),
-                              const Text("Services Section", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 8),
-                              ...List.generate(serviceGroups.length, (index) {
-                                final group = serviceGroups[index];
-                                return Card(
-                                  color: Colors.grey[50],
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Column(
-                                      children: [
-                                        _buildTextField(group.headingController, "Category (e.g. For Men)", null),
-                                        const SizedBox(height: 8),
-                                        _buildTextField(group.itemsController, "Items (one per line)", null, TextInputType.multiline, 3),
-                                        if (serviceGroups.length > 1)
-                                          Align(
-                                            alignment: Alignment.centerRight,
-                                            child: TextButton(
-                                              onPressed: () => setState(() => serviceGroups.removeAt(index)),
-                                              child: const Text("Remove", style: TextStyle(color: Colors.red)),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              }),
-                              TextButton.icon(
-                                onPressed: () => setState(() => serviceGroups.add(ServiceGroup())),
-                                icon: const Icon(Icons.add),
-                                label: const Text("Add Service Category"),
-                              ),
-                              const SizedBox(height: 20),
-                              SizedBox(
-                                width: double.infinity,
-                                child: ElevatedButton.icon(
-                                  onPressed: _previewContent,
-                                  icon: const Icon(Icons.visibility),
-                                  label: const Text("PREVIEW WEBSITE"),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.black87,
-                                    foregroundColor: Colors.white,
-                                  ),
+                                // 🔥 API CHANGE: Show Loader if plans are empty
+                                _apiPlans.isEmpty
+                                    ? const Center(child: CircularProgressIndicator())
+                                    : Column(
+                                  children: _apiPlans.map((plan) {
+                                    return _PlanSelectionWidget._buildPlanCard(
+                                        context,
+                                        plan,
+                                            () => _finalSubmit(plan) // 🔥 Calls API Submit
+                                    );
+                                  }).toList(),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
 
-                        // --- STEP 4: PLANS ---
-                        Step(
-                          state: _currentStep == 4 ? StepState.editing : StepState.indexed,
-                          isActive: _currentStep >= 4,
-                          title: const SizedBox.shrink(), // Hides Text Title
-                          content: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text("Choose Your Plan", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                              const Text("Select the best plan to publish your card", style: TextStyle(color: Colors.grey)),
-                              const SizedBox(height: 20),
-
-                              // Render Plan Cards Directly
-                              ..._PlanSelectionWidget.plans.map((plan) {
-                                return _PlanSelectionWidget._buildPlanCard(
-                                    context,
-                                    plan,
-                                        () => _finalSubmit(plan) // Pass Submit Function
-                                );
-                              }),
-                            ],
+                                // Render Plan Cards Directly
+                                // ..._PlanSelectionWidget.plans.map((plan) {
+                                //   return _PlanSelectionWidget._buildPlanCard(
+                                //       context,
+                                //       plan,
+                                //           () => _finalSubmit(plan) // Pass Submit Function
+                                //   );
+                                // }),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
+          // 🔥 API CHANGE: Full Screen Loading Overlay
+          if (_isLoading)
+            Container(
+              color: Colors.black54,
+              child: const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: Colors.yellow),
+                    SizedBox(height: 15),
+                    Text("Creating Card & Uploading Media...", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1984,7 +2193,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 class _PlanSelectionWidget {
   static List<PlanModel> get plans => [
     // --- 1. Basic Plan ---
+    // PlanModel(id: '1', title: 'Basic', price: '₹149', features: ['1 Card'], primaryColor: Colors.blueGrey, icon: Icons.credit_card),
+    // PlanModel(id: '2', title: 'Premium', price: '₹449', features: ['Unlimited'], primaryColor: Colors.deepPurple, icon: FontAwesomeIcons.diamond, isPopular: true),
     PlanModel(
+      id: '1',
       title: 'Basic',
       price: '₹149',
       features: [
@@ -2005,6 +2217,7 @@ class _PlanSelectionWidget {
     ),
     // --- 2. Advance Plan ---
     PlanModel(
+      id: '2',
       title: 'Advance',
       price: '₹349',
       features: [
@@ -2024,6 +2237,7 @@ class _PlanSelectionWidget {
     ),
     // --- 3. Premium Plan ---
     PlanModel(
+      id: '3',
       title: 'Premium',
       price: '₹449',
       features: [
@@ -2045,6 +2259,7 @@ class _PlanSelectionWidget {
     ),
     // --- 4. Platinum Plan ---
     PlanModel(
+      id: '4',
       title: 'Platinum',
       price: '₹649',
       features: [
@@ -2066,6 +2281,7 @@ class _PlanSelectionWidget {
       ),
     ),
     PlanModel(
+      id: '5',
       title: 'Enterprise',
       price: '₹799',
       features: [
