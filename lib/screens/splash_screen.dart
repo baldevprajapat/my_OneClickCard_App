@@ -17,10 +17,10 @@ import 'package:visiting_card/screens/storage_service.dart';
    void initState() {
      super.initState();
      _navigateNext();
-     // 3 second baad HomeScreen pe navigate
-     // Timer(const Duration(seconds: 3), () {
-     //   Navigator.pushReplacementNamed(context, '/login');
-     // });
+    // 3 second baad HomeScreen pe navigate
+    //  Timer(const Duration(seconds: 3), () {
+    //    Navigator.pushReplacementNamed(context, '/home');
+    //  });
    }
    _navigateNext() async {
      // 2 Second ka delay splash dikhane ke liye

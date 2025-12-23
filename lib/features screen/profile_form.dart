@@ -224,7 +224,7 @@ class _profileFormState extends State<profileForm> {
             onTap: () => _showImageSourceBottomSheet(themeColor),
             child: Stack(
               children: [
-                Container(
+                  Container(
                   width: 100,
                   height: 100,
                   decoration: BoxDecoration(
