@@ -16,8 +16,11 @@ class ApiConstants {
   static const String getPackagesEndpoint = "$baseUrl/packages/get_package.php"; // Example.................
 
 
-  static const String getProfileEndpoint = "$baseUrl/profile/get_profile.php?user_id=13"; // Example
+  // 🔥 NEW: Get Profile Endpoint
+  static const String getProfileEndpoint = "$baseUrl/profile/get_profile.php";
   static const String updateProfileEndpoint = "$baseUrl/profile/edit_profile.php?user_id=13&&name=Tushar"; // Example
+  // ✅ CLEAN URL
+  static const String editProfileEndpoint = "$baseUrl/profile/edit_profile.php"; // update profile(post)
 
   static const String updateLocationEndpoint = "$baseUrl/gmap/update_location.php";
   static const String getUserProfile = "$baseUrl/user/get_profile.php"; // Example

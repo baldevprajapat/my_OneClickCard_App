@@ -83,17 +83,17 @@ class ApiService {
   // ✅ NEW: Create PIN Function
   Future<Map<String, dynamic>> createPin(String token, String pin, String confirmPin) async {
     try {
-      debugPrint("Setting PIN...");
+      debugPrint("Setting PIN... : $token"); // Debugging ke liye
 
       final response = await http.post(
         Uri.parse(ApiConstants.createPinEndpoint),
         headers: {
           "Content-Type": "application/json", // PHP Requirement
           "Accept": "application/json",
+          "Authorization": "Bearer $token", // ✅ NEW: Token yahan Header mein jayega
         },
         body: jsonEncode({
-          'token': token,         // User ka Token (Jo verify OTP se mila tha)
-          'pin': pin,             // 4 Digit PIN
+          'pin': pin,       // 4 Digit PIN
           'pin_confirm': confirmPin // Confirmation PIN
         }),
       );
@@ -104,8 +104,9 @@ class ApiService {
     }
   }
 
-  // profile create function.
+  //post profile create function..........................
 
+  // Profile Create Function
   Future<Map<String, dynamic>> createProfile({
     required String token,
     required String name,
@@ -114,17 +115,26 @@ class ApiService {
     required String email,
     File? imageFile,
   }) async {
-    // 1. URL Setup (ApiConstants use karein)
+    // 1. URL Setup
     var uri = Uri.parse(ApiConstants.createProfileEndpoint);
+
 
     // 2. Multipart Request
     var request = http.MultipartRequest('POST', uri);
 
+    // ---------------------------------------------------------
+    // ✅ CHANGE 1: Token ko HEADER mein dalein
+    // ---------------------------------------------------------
+    request.headers.addAll({
+      "Authorization": "Bearer $token", // Bearer ke baad space zaroori hai
+      "Content-Type": "multipart/form-data", // Waise http package ye khud handle kar leta hai, par safe side ke liye
+      "Accept": "application/json",
+    });
+
     // 3. Text Fields Add karein
-    request.fields['token'] = token;
     request.fields['name'] = name;
     request.fields['job_title'] = jobTitle;
-    request.fields['company'] = businessName;
+    request.fields['company'] = businessName; // PHP mein key 'company' hai ya 'business_name' check kar lena
     request.fields['email'] = email;
 
     // 4. Image File Add karein
@@ -133,7 +143,7 @@ class ApiService {
       var length = await imageFile.length();
 
       var multipartFile = http.MultipartFile(
-        'profile_image', // PHP key match honi chahiye
+        'profile_image', // PHP $_FILES key
         stream,
         length,
         filename: imageFile.path.split('/').last,
@@ -148,6 +158,9 @@ class ApiService {
       // 6. Response Read karein
       var response = await http.Response.fromStream(streamedResponse);
 
+      debugPrint("Profile API Status: ${response.statusCode}");
+      debugPrint("Profile API Body: ${response.body}");
+
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
       } else {
@@ -160,6 +173,98 @@ class ApiService {
       return {"status": false, "message": "Connection Error: $e"};
     }
   }
+
+  // FIXED: Get Profile Data (With Token)
+  Future<Map<String, dynamic>> getUserProfile(String userId, String token) async {
+    try {
+      final uri = Uri.parse("${ApiConstants.getProfileEndpoint}?user_id=$userId");
+
+      debugPrint("Fetching: $uri");
+
+      final response = await http.get(
+        uri,
+        // ✅ NEW: Headers add kiye (Authorization Token)
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer $token",
+        },
+      );
+
+      debugPrint("Get Profile Status: ${response.statusCode}");
+      debugPrint("Get Profile Body: ${response.body}");
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      } else {
+        return {'status': false, 'message': 'Server Error: ${response.statusCode}'};
+      }
+    } catch (e) {
+      return {'status': false, 'message': 'Connection Error: $e'};
+    }
+  }
+
+  // 🔥 FINAL: Update Profile (Text Only - Matches your PHP JSON Code)
+  // ---------------------------------------------------------
+  Future<Map<String, dynamic>> updateProfile({
+    required String userId,
+    required String token,
+    required String name,
+    required String jobTitle,
+    required String businessName,
+    required String email,
+    File? imageFile, // Abhi ke liye ye ignore hoga, sirf text jayega
+  }) async {
+
+    try {
+      // 1. URL Setup
+      // Note: User ID URL mein bhi bhej rahe hain safety ke liye
+      var uri = Uri.parse("${ApiConstants.editProfileEndpoint}?user_id=$userId");
+
+      debugPrint("Sending JSON Update to: $uri");
+
+      // 2. Simple POST Request (Multipart hata diya hai)
+      final response = await http.post(
+        uri,
+        // ✅ IMPORTANT: Header mein JSON batana zaroori hai
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer $token",
+        },
+        // ✅ Body ko JSON Encode karke bhejein (Taaki PHP usse padh sake)
+        body: jsonEncode({
+          "name": name,
+          "job_title": jobTitle,
+          "company": businessName, // PHP mein key 'company' hai
+          "email": email,
+          // "phone": "..." // Agar phone number update karna ho to yahan add karein
+        }),
+      );
+
+      debugPrint("Update Response Code: ${response.statusCode}");
+      debugPrint("Update Response Body: ${response.body}");
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      } else {
+        // Error handling
+        try {
+          final errorData = jsonDecode(response.body);
+          return {
+            'status': false,
+            'message': errorData['error'] ?? 'Server Error: ${response.statusCode}'
+          };
+        } catch (e) {
+          return {'status': false, 'message': 'Server Error: ${response.statusCode}'};
+        }
+      }
+    } catch (e) {
+      return {'status': false, 'message': 'Connection Error: $e'};
+    }
+  }
+
+  //......................
 
   // 2. Update Location Function
   Future<Map<String, dynamic>> updateLocation(String userId, double lat, double lng) async {

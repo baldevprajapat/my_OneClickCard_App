@@ -65,11 +65,19 @@ class _profileFormState extends State<profileForm> {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? token = prefs.getString('auth_token'); // Ensure ye key login time save hui ho
 
+      // ✅ CHANGED: Debugging ke liye Token print karein
+      debugPrint("🔍 PROFILE FORM TOKEN: $token");
+
       if (token == null) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("User not logged in!"), backgroundColor: Colors.red),
+          const SnackBar(content: Text("Session Expired. Please Login Again."), backgroundColor: Colors.red),
         );
+
+        // ✅ CHANGED: Agar token nahi hai to Login screen par bhejein
+        Future.delayed(const Duration(seconds: 1), () {
+          Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+          });
         return;
       }
 

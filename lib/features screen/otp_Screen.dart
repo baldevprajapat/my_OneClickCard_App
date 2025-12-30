@@ -78,8 +78,11 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
         // Check user type logic
         int isSetupCompleted = data['is_setup_completed'];
         if (isSetupCompleted == 1) {
+          // ✅ Agar setup complete hai, iska matlab PIN bhi set hai
+          await prefs.setBool('is_pin_set', true);
           Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
         } else {
+          await prefs.setBool('is_pin_set', false);
           Navigator.pushReplacementNamed(context, '/setpin');
         }
 

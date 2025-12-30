@@ -49,7 +49,10 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     String? token = prefs.getString('auth_token');
 
-    if (token == null) {
+    // 🛑 PRINT KARKE CHECK KAREIN
+    print("MY TOKEN FOR PIN: $token");
+
+    if (token == null || token.isEmpty) {
       setState(() { _isLoading = false; });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Authentication Error: Token not found'), backgroundColor: Colors.red),
@@ -59,7 +62,7 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
 
     // 3. API Call
     final response = await _apiService.createPin(
-        token,
+        token, // Ye token ab Header mein jayega
         _pinController.text,
         _confirmPinController.text
     );
@@ -69,6 +72,10 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
 
     // 4. Response Check
     if (response['status'] == true) {
+
+      // ✅ NEW: Save ki PIN ban chuka hai
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('is_pin_set', true); // <--- YE LINE BAHUT ZAROORI HAI
 
       // ✅ Success
       ScaffoldMessenger.of(context).showSnackBar(

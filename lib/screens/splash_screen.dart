@@ -18,7 +18,7 @@ import 'package:visiting_card/screens/storage_service.dart';
      super.initState();
      _navigateNext();
     // 3 second baad HomeScreen pe navigate
-    //  Timer(const Duration(seconds: 3), () {
+    //  Timer(const Duration(seconds: 1), () {
     //    Navigator.pushReplacementNamed(context, '/home');
     //  });
    }

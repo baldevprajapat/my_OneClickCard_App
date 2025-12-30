@@ -9,7 +9,7 @@ class OtpService {
   // --- 1. OTP भेजें (Simulate) ---
   Future<bool> sendOtp(String mobileNumber) async {
     // यहाँ वास्तविक API कॉल होगी।
-    await Future.delayed(const Duration(seconds: 2));
+    await Future.delayed(const Duration(seconds: 2)); //2
 
     // 10 अंकों के मोबाइल नंबर के लिए सफलता रिटर्न करें
     if (mobileNumber.length == 10) {

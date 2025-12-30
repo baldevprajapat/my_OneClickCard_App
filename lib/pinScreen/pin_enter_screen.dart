@@ -52,7 +52,7 @@ class _PinEntryScreenState extends State<PinEnterScreen> {
     }
   }
 
-  // // <--- 4. FORGOT PIN LOGIC ADDED (Optional)
+  // <--- 4. FORGOT PIN LOGIC ADDED (Optional)
   // void _handleForgotPin() async {
   //   // Logout Logic: Agar PIN bhul gaye to wapas Login karwana padega
   //   // Iske liye stored data clear karna padega

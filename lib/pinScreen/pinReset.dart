@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visiting_card/pinScreen/encryptionPin.dart';
-import 'package:visiting_card/pinScreen/optService.dart';
+import 'package:visiting_card/pinScreen/otpService.dart';
 import 'package:visiting_card/screens/home_screen.dart';
 
 class ForgotPinFlow extends StatefulWidget {

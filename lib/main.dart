@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'dart:io'; // 👈 Ye import zaroori hai
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visiting_card/features%20screen/profile_form.dart';
 import 'package:visiting_card/features%20screen/Setpin_screen.dart';
 import 'package:visiting_card/features%20screen/card_profile_Form.dart';
@@ -54,6 +55,35 @@ class _Visiting_CardState extends State<Visiting_Card> {
         });
       }
 
+      // 👇 STEP 2: Ye Function Add karo (Login Status Check karne ke liye)
+      // ✅ NEW FUNCTION START
+      Future<Widget> checkLoginStatus() async {
+        // Thoda delay taaki Splash Screen dikhe (Optional)
+        await Future.delayed(const Duration(seconds: 2));
+
+        SharedPreferences prefs = await SharedPreferences.getInstance();
+
+        String? token = prefs.getString('auth_token');
+        bool? isPinSet = prefs.getBool('is_pin_set');
+
+        // Debugging ke liye print
+        print("Main Check -> Token: $token, IsPinSet: $isPinSet");
+
+        // 1. Agar Token hi nahi hai -> LOGIN
+        if (token == null || token.isEmpty) {
+          return const LoginScreen();
+        }
+
+        // 2. Agar Token hai, lekin PIN set nahi hai -> SET PIN
+        if (isPinSet == null || isPinSet == false) {
+          return const CreatePinScreen();
+        }
+
+        // 3. Agar Sab kuch hai -> ENTER PIN (Unlock Screen)
+        return const PinEnterScreen();
+      }
+      // ✅ NEW FUNCTION END
+
       @override
   Widget build(BuildContext context) {
         // CHANGE 2: MaterialApp को Consumer में लपेटें
@@ -89,11 +119,26 @@ class _Visiting_CardState extends State<Visiting_Card> {
             scaffoldBackgroundColor: Colors.black,
           ),
           themeMode: _themeMode,
-          // 👈 ये important है
-          // Default Screen (jab app open ho)
-          home: const SplashScreen(),
-          // Splash Screen
-          // initialRoute: '/'
+          // 👇 STEP 3: Home ko FutureBuilder se Badalo
+          // 🔄 CHANGED: Pehle yaha 'home: const SplashScreen()' tha
+          home: FutureBuilder(
+            future: checkLoginStatus(), // Upar wala function call kiya
+            builder: (context, snapshot) {
+
+              // Jab tak check ho raha hai, tab tak Splash Screen dikhao
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const SplashScreen();
+              }
+
+              // Check complete hone ke baad sahi screen dikhao
+              if (snapshot.hasData) {
+                return snapshot.data as Widget;
+              }
+
+              // Fallback (Agar kuch gadbad ho)
+              return const LoginScreen();
+            },
+          ),
 
           // // Routes (screen mapping)
           routes: {
