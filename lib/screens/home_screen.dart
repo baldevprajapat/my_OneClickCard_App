@@ -1,9 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:visiting_card/cards/plan_selection_dialog.dart';
+import 'package:visiting_card/cards/crad_live_preview.dart';
 import 'package:visiting_card/features%20screen/card_profile_Form.dart';
-import 'package:visiting_card/insights/insights_screen.dart';
+import 'package:visiting_card/SnackbarPro/app_snackbar.dart' as snack;
+import 'package:visiting_card/insights/insights_screen.dart'  ;
 import 'package:visiting_card/profile/profile_screeen.dart';
 import 'dart:ui';
 import 'package:visiting_card/screens/enquiry_screen.dart';
@@ -12,10 +13,11 @@ import 'package:visiting_card/cards/my_cards_screen.dart';
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visiting_card/services/api_service.dart';
-import 'package:visiting_card/services/api_service.dart';
+import 'package:share_plus/share_plus.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.initialIndex = 0});
+  final int initialIndex;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -29,19 +31,131 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Map<String, dynamic>? _profileData; // Will store data from form
 
+  String TotalViews = "0";
+  String TotalShares = "0";
+  bool isHomeStatsLoading = true;
+
+  String? _mainCardId;
+  String? _mainCardSubdomain;
+  String? _mainCardTitle;
+
   int _selectedIndex = 0;
+
+  // new payment variables
+  String _planName = "Loading...";
+  String _planPrice = "";
+  String _nextBilling = "Loading...";
+  bool _isPlanActive = false;
+  bool _isPlanLoading = true;
 
   @override
   void initState() {
     super.initState();
-    // ✅ NEW: Screen khulte hi data fetch karo
+    _selectedIndex = widget.initialIndex;
     _fetchHeaderData(); // Function call
+    _fetchHomeInsights();
+    _fetchPlanDetails();
   }
 
   void _onItemTapped(int index) {
     setState(() {
       _selectedIndex = index;
     });
+  }
+ // new function for payment Status
+  Future<void> _fetchPlanDetails() async {
+    try {
+      final response = await ApiService.fetchActivePlan();
+
+      if (mounted) {
+        setState(() {
+          if (response['status'] == true && response['data'] != null) {
+            // Agar Active Plan mil gaya
+            final data = response['data'];
+            _planName = data['plan_name']?.toString() ?? 'Premium Plan'.tr();
+
+            // Amount format (if null, show blank)
+            _planPrice = data['amount'] != null && data['amount'].toString() != "0"
+                ? '₹${data['amount']}'
+                : 'Free';
+
+            _isPlanActive = data['card_status'] == 'active';
+
+            // Expire Date Formatting (e.g., 2026-11-16 to Nov 16, 2026)
+            if (data['expiry_date'] != null) {
+              try {
+                DateTime parsedDate = DateTime.parse(data['expiry_date'].toString());
+                // DateFormat ke liye top par import hona chahiye: import 'package:intl/intl.dart';
+                _nextBilling = DateFormat('MMM dd, yyyy').format(parsedDate);
+              } catch (e) {
+                _nextBilling = data['expiry_date'].toString().split(' ')[0]; // Fallback
+              }
+            } else {
+              _nextBilling = 'N/A';
+            }
+          } else {
+            // Agar koi active plan nahi hai
+            _planName = 'No Active Plan'.tr();
+            _planPrice = '₹0';
+            _nextBilling = '--';
+            _isPlanActive = false;
+          }
+          _isPlanLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint("Error fetching plan details: $e");
+      if (mounted) setState(() => _isPlanLoading = false);
+    }
+  }
+
+  // ✅ UPDATE: Function to fetch Views and Shares
+  Future<void> _fetchHomeInsights() async {
+    try {
+      // 1. Fetch User Cards to get ID
+      final cardResponse = await ApiService.fetchUserCards();
+
+      if (cardResponse['status'] == true && cardResponse['data'] != null) {
+        List<dynamic> cards = cardResponse['data'];
+
+        if (cards.isNotEmpty) {
+          if (mounted) {
+            setState(() {
+              _mainCardId = cards[0]['id'].toString();
+              _mainCardSubdomain = cards[0]['subdomain']?.toString() ?? "";
+              _mainCardTitle =
+                  cards[0]['title']?.toString() ?? "My Digital Card";
+            });
+          }
+
+          // Use the first card ID
+          String cardId = cards[0]['id'].toString();
+
+          // 2. Fetch Insights for that card
+          final insightResponse = await ApiService.fetchCardInsights(cardId);
+
+          if (insightResponse['status'] == true &&
+              insightResponse['data'] != null) {
+            final data = insightResponse['data'];
+
+            if (mounted) {
+              setState(() {
+                TotalViews = data['views']?.toString() ?? "0";
+                TotalShares = data['shares']?.toString() ?? "0";
+                isHomeStatsLoading = false;
+              });
+            }
+          }
+        } else {
+          if (mounted) setState(() => isHomeStatsLoading = false);
+        }
+      } else {
+        if (mounted) setState(() => isHomeStatsLoading = false);
+      }
+    } catch (e) {
+      debugPrint("Error fetching home stats: $e");
+      if (mounted) setState(() => isHomeStatsLoading = false);
+    }
   }
 
   // ✅ NEW: Data Fetch Function (Same as ProfileScreen)
@@ -58,16 +172,12 @@ class _HomeScreenState extends State<HomeScreen> {
         if (response['status'] == true) {
           var data = response['data'];
 
-          // 🛑 DEBUG: Check karein data aa raha hai ya nahi
-          // debugPrint("HOME DATA: $data");
-
           setState(() {
             // 1. ✅ NAME SET KAREIN (PHP key check kar lena 'full_name' ya 'name')
             _userName = data['full_name'] ?? data['name'] ?? 'User';
 
             // 2. IMAGE SET KAREIN (Ye purana logic hai)
-            var tempImage =
-                data['profile_image'] ?? data['owner_image'] ?? data['image'];
+            var tempImage = data['profile_pic'];
             if (tempImage != null && tempImage.toString().isNotEmpty) {
               String imgString = tempImage.toString();
               if (!imgString.startsWith('http')) {
@@ -192,6 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.black87,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
@@ -210,14 +321,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Colors.amberAccent.shade100,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(
-                        15), // Popup Menu के कोने गोल करने के लिए
+                        16), // Popup Menu के कोने गोल करने के लिए
                   ),
                   tooltip: 'change_language'.tr(),
 
                   // 👇 MAIN DESIGN YAHAN HAI
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8.0, vertical: 5.0),
+                        horizontal: 5.5, vertical: 5.0),
                     decoration: BoxDecoration(
                       color: Colors.white, // Background Color
                       borderRadius:
@@ -267,19 +378,39 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   // 👇 Menu Items
                   itemBuilder: (BuildContext context) {
+                    String currentLang = context.locale.languageCode;
                     return [
-                      const PopupMenuItem(
-                          value: 'en',
-                          child: Text("English",
-                              style: TextStyle(fontWeight: FontWeight.w500))),
-                      const PopupMenuItem(
-                          value: 'hi',
-                          child: Text("हिंदी",
-                              style: TextStyle(fontWeight: FontWeight.w500))),
-                      // const PopupMenuItem(
-                      //     value: 'raj',
-                      //     child: Text("मारवाड़ी", style: TextStyle(fontWeight: FontWeight.w500))
-                      // ),
+                      PopupMenuItem(
+                        value: 'en',
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text("English", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                            // ✨ NEW: Agar ye language selected hai, toh Golden Checkmark dikhaye
+                            if (currentLang == 'en')
+                              const Icon(Icons.check_circle_rounded, color: Colors.green, size: 20),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuDivider(
+                        height: 1,
+                        thickness: 0.4,
+                        color: Colors.grey,
+                        indent: 10,
+                        endIndent: 10,
+                      ),
+                      PopupMenuItem(
+                        value: 'hi',
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text("हिंदी", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                            // ✨ NEW: Agar ye language selected hai, toh Golden Checkmark dikhaye
+                            if (currentLang == 'hi')
+                              const Icon(Icons.check_circle_rounded, color: Colors.green, size: 20),
+                          ],
+                        ),
+                      )
                     ];
                   },
                 ),
@@ -310,12 +441,17 @@ class _HomeScreenState extends State<HomeScreen> {
   // Home Tab
   Widget _buildHomeTab() {
     return RefreshIndicator(
-      onRefresh: _fetchHeaderData,
+      onRefresh: () async {
+        await _fetchHeaderData();
+        await _fetchHomeInsights();
+        await _fetchPlanDetails();
+      },
       color: const Color(0xFFFFD927),
       backgroundColor: Colors.white,
       child: SafeArea(
         child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(), // Important for scroll
+          physics:
+              const AlwaysScrollableScrollPhysics(), // Important for scroll
           padding: const EdgeInsets.all(16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,15 +476,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final jobTitle = _profileData?['jobTitle'] ?? 'Ai & Ml Developer'.tr();
     final company = _profileData?['company'] ?? 'Software Company'.tr();
     final email = _profileData?['email'] ?? 'Robert@gmail.com';
-    final phone = _profileData?['phone'] ??
-        '9890315632'; // Optional: You can pass from form too
+    final phone = _profileData?['phone'] ?? '9890315632';
     final imagePath = _profileData?['profileImagePath'];
 
     return Container(
-      padding: const EdgeInsets.all(20.0),
+      // ✅ Change 1: Clip behavior add kiya taaki watermark card ke bahar na nikle
+      clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20.0),
         border: Border.all(color: const Color(0xFFFFDB1D), width: 1.1),
+        // Same purana gradient
         gradient: const LinearGradient(
           colors: [
             Color(0xFFFFFCF4),
@@ -367,106 +504,172 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      child: Column(
+      child: Stack(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
+          // Main Content (Padding yahan shift kiya hai)
+          // ---------------------------------------------------------
+          Padding(
+            padding: const EdgeInsets.all(20.0),
+            child: Column(
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black87,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            jobTitle,
+                            style: TextStyle(
+                                fontSize: 16, color: Colors.grey[800]),
+                          ),
+                          const SizedBox(height: 6), // Thoda gap badhaya
+
+                          // ✅ Change 3: Company Name with Background
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF59D)
+                                  .withOpacity(0.3), // Light Yellow Background
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              company,
+                              style: const TextStyle(
+                                fontSize: 14.4,
+                                color: Color(
+                                    0xFFE6C200), // Darker Gold/Yellow Text
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 25),
+                          _buildContactInfo(Icons.phone, phone),
+                          const SizedBox(height: 8),
+                          _buildContactInfo(Icons.email, email),
+                          //const SizedBox(height: 8),
+                          //_buildContactInfo(Icons.business_center_outlined, company),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      jobTitle,
-                      style: TextStyle(fontSize: 16, color: Colors.grey[800]),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      company,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Color(0xFFFFDF33),
-                        fontWeight: FontWeight.bold,
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFD700),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.qr_code_2_rounded,
+                        color: Colors.black,
+                        size: 45.0,
                       ),
                     ),
-                    const SizedBox(height: 15),
-                    _buildContactInfo(Icons.phone_outlined, phone),
-                    const SizedBox(height: 8),
-                    _buildContactInfo(Icons.email_outlined, email),
-                    const SizedBox(height: 8),
-                    _buildContactInfo(Icons.business_center_outlined, company),
                   ],
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFD700),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.qr_code_2_rounded,
-                  color: Colors.black,
-                  size: 45,
-                ),
-              ),
-            ],
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          // 1. Same early-exit validation logic as Share button
+                          if (_mainCardSubdomain == null ||
+                              _mainCardSubdomain!.isEmpty ||
+                              _mainCardSubdomain == "null" ||
+                              _mainCardId == null) {
+                            snack.AppSnackBar.show(
+                              context,
+                              message: "Please activate your card to continue",
+                              type: snack.ContentType.warning,
+                            );
+                            return; // Pura code yahan ruk jayega agar card nahi hai
+                          }
+                          // 2. Real View Card Call (Agar condition pass ho gayi)
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => CardLivePreviewPopup(
+                                cardId: _mainCardId!,
+                                subdomain: _mainCardSubdomain!,
+                                title: _mainCardTitle ?? 'My Card',
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.visibility_outlined,
+                            color: Colors.black),
+                        label: Text(
+                          'View Full Card'.tr(),
+                          style: const TextStyle(
+                              color: Colors.black, fontWeight: FontWeight.bold),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFFD700),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          elevation: 2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        // 👇 YAHAN SE CHANGES HAIN 2: Share Button Logic added
+                        onPressed: () {
+                          if (_mainCardSubdomain == null ||
+                              _mainCardSubdomain!.isEmpty ||
+                              _mainCardSubdomain == "null") {
+                            snack.AppSnackBar.show(
+                              context,
+                              message: "Please activate your card to continue",
+                              type: snack.ContentType.warning,
+                            );
+                            return;
+                          }
+                          // Real Share Call
+                          String shareUrl =
+                              "https://$_mainCardSubdomain.oneclickcard.in";
+                          Share.share(
+                              'Check out my Digital Business Card:\n$shareUrl');
+                        },
+                        // ☝️ YAHAN TAK CHANGES HAIN 2
+                        icon: const Icon(Icons.share_outlined,
+                            color: Color(0xFFFFDB1D)),
+                        label: Text(
+                          'Share'.tr(),
+                          style: const TextStyle(
+                              color: Color(0xFFFFDB1D),
+                              fontWeight: FontWeight.bold),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          elevation: 2,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          side: const BorderSide(
+                              color: Color(0xFFFFDB1D), width: 1.5),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              ],
+            ),
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.visibility_outlined,
-                      color: Colors.black),
-                  label: Text(
-                    'View Full Card'.tr(),
-                    style: TextStyle(
-                        color: Colors.black, fontWeight: FontWeight.bold),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFFD700),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    elevation: 2,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.share_outlined,
-                      color: Color(0xFFFFDB1D)),
-                  label: Text(
-                    'Share'.tr(),
-                    style: TextStyle(
-                        color: Color(0xFFFFDB1D), fontWeight: FontWeight.bold),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    elevation: 2,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    side:
-                        const BorderSide(color: Color(0xFFFFDB1D), width: 1.5),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-              ),
-            ],
-          )
         ],
       ),
     );
@@ -474,12 +677,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildContactInfo(IconData icon, String text) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: Colors.grey[700], size: 20),
+        Padding(
+          padding: const EdgeInsets.only(top: 2.0),
+          child: Icon(icon, color: Colors.grey[700], size: 20),
+        ),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(text,
-              style: TextStyle(fontSize: 15, color: Colors.grey[800])),
+          child: Text(
+            text,
+            // 🔥 Yahan se maxLines aur overflow hata diya hai. Ab text kitna bhi lamba ho, next line me aayega.
+            style: TextStyle(
+              fontSize: 14.5,
+              color: Colors.grey[800],
+              fontWeight: FontWeight.w500,
+              height:
+                  1.3, // 🔥 Text jab 2 lines me aayega to thoda spacing rahega padhne me aasani ke liye
+            ),
+          ),
         ),
       ],
     );
@@ -796,7 +1012,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: _buildMetricItem(
                         icon: Icons.remove_red_eye_outlined,
                         title: 'Total Views'.tr(),
-                        value: '800',
+                        value: TotalViews,
                         iconColor: Colors.black54,
                       ),
                     ),
@@ -831,7 +1047,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: _buildMetricItem(
                         icon: Icons.share_outlined,
                         title: 'Total Shares'.tr(),
-                        value: '89',
+                        value: TotalShares,
                         iconColor: Colors.black54,
                       ),
                     ),
@@ -975,32 +1191,34 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.green.shade50,
+                      color: _isPlanActive
+                          ? Colors.green.shade50
+                          : Colors.red.shade50,
                       borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.grey.shade400,
-                          blurRadius: 5,
-                          offset: const Offset(0, 0),
-                          spreadRadius: 0.2,
-                          //blurStyle: BlurStyle.outer,
-                        ),
-                      ],
+                      border: Border.all(
+                        color: _isPlanActive
+                            ? Colors.green.shade200
+                            : Colors.red.shade200,
+                      ),
                     ),
                     child: Row(
                       children: [
                         Icon(
-                          Icons.check_circle,
-                          color: Colors.green.shade600,
+                          _isPlanActive ? Icons.check_circle : Icons.cancel,
+                          color: _isPlanActive
+                              ? Colors.green.shade600
+                              : Colors.red.shade600,
                           size: 14,
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'Active'.tr(),
+                          _isPlanActive ? 'Active'.tr() : 'Inactive'.tr(),
                           style: TextStyle(
-                            color: Colors.green.shade600,
+                            color: _isPlanActive
+                                ? Colors.green.shade700
+                                : Colors.red.shade700,
                             fontWeight: FontWeight.bold,
-                            fontSize: 13,
+                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -1016,10 +1234,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
               // Current Plan
               _buildDetailRow(
-                labelIcon: Icons.star,
+                labelIcon: Icons.currency_rupee_rounded,
                 label: 'Current Plan'.tr(),
-                value: 'Premium Plan'.tr(),
-                price: '₹499/month',
+                value: _planName, // API data
+                price: _planPrice, // API data
                 valueColor: Colors.black87,
               ),
               const SizedBox(height: 12),
@@ -1027,8 +1245,8 @@ class _HomeScreenState extends State<HomeScreen> {
               // Next Billing
               _buildDetailRow(
                   labelIcon: Icons.date_range_rounded,
-                  label: 'Next Billing'.tr(),
-                  value: 'Nov 16, 2025',
+                  label: 'Plan Expiry On'.tr(),
+                  value: _nextBilling, // API data
                   price: '',
                   valueColor: Colors.black87),
             ],
@@ -1050,6 +1268,30 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // Bottom NavBar
+
+  // 👇 NEW: Helper function for smooth bounce animation and soft color effect
+  Widget _buildAnimatedActiveIcon(IconData icon) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.5, end: 1.0),
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOutBack, // Premium soft bounce effect
+      builder: (context, scale, child) {
+        return Transform.scale(
+          scale: scale,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFD701).withOpacity(0.2), // Soft transparent background
+              borderRadius: BorderRadius.circular(20), // Pill shape
+            ),
+            child: Icon(icon, size: 26, color: const Color(0xFFFFD701)),
+          ),
+        );
+      },
+    );
+  }
+
+  // 👇 UPDATED: Bottom NavBar with Animated Active Icons
   Widget _buildBottomNavBar() {
     return BottomNavigationBar(
       currentIndex: _selectedIndex,
@@ -1057,37 +1299,81 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: Colors.white,
       items: [
         BottomNavigationBarItem(
-          icon: Icon(Icons.home_outlined),
-          activeIcon: Icon(Icons.home),
+          icon: const Icon(Icons.home_outlined),
+          activeIcon: _buildAnimatedActiveIcon(Icons.home),
           label: 'nav_Home'.tr(),
         ),
         BottomNavigationBarItem(
-            icon: Icon(Icons.upload_outlined),
-            activeIcon: Icon(Icons.upload),
-            label: 'nav_Uploads'.tr()),
+          icon: const Icon(Icons.upload_outlined),
+          activeIcon: _buildAnimatedActiveIcon(Icons.upload),
+          label: 'nav_Uploads'.tr(),
+        ),
         BottomNavigationBarItem(
-            icon: Icon(Icons.add_circle_outline_sharp),
-            activeIcon: Icon(Icons.add_circle),
-            label: 'nav_Cards'.tr()),
+          icon: const Icon(Icons.add_circle_outline_sharp),
+          activeIcon: _buildAnimatedActiveIcon(Icons.add_circle),
+          label: 'nav_Cards'.tr(),
+        ),
         BottomNavigationBarItem(
-            icon: Icon(Icons.insights_outlined),
-            activeIcon: Icon(Icons.insights_rounded),
-            label: 'nav_Insights'.tr()),
+          icon: const Icon(Icons.insights_outlined),
+          activeIcon: _buildAnimatedActiveIcon(Icons.insights_rounded),
+          label: 'nav_Insights'.tr(),
+        ),
         BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            activeIcon: Icon(Icons.person),
-            label: 'nav_Profile'.tr()),
+          icon: const Icon(Icons.person_outline),
+          activeIcon: _buildAnimatedActiveIcon(Icons.person),
+          label: 'nav_Profile'.tr(),
+        ),
       ],
       selectedItemColor: const Color(0xFFFFD701),
       unselectedItemColor: Colors.grey[700],
       type: BottomNavigationBarType.fixed,
       showUnselectedLabels: true,
-      iconSize: 27,
-      elevation: 5,
-      selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
+      iconSize: 25,
+      elevation: 8, // Thoda shadow aur soft kiya UI enhance karne ke liye
+      selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+      unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 11),
       unselectedIconTheme: const IconThemeData(size: 25),
     );
   }
+
+  // Widget _buildBottomNavBar() {
+  //   return BottomNavigationBar(
+  //     currentIndex: _selectedIndex,
+  //     onTap: _onItemTapped,
+  //     backgroundColor: Colors.white,
+  //     items: [
+  //       BottomNavigationBarItem(
+  //         icon: Icon(Icons.home_outlined),
+  //         activeIcon: Icon(Icons.home),
+  //         label: 'nav_Home'.tr(),
+  //       ),
+  //       BottomNavigationBarItem(
+  //           icon: Icon(Icons.upload_outlined),
+  //           activeIcon: Icon(Icons.upload),
+  //           label: 'nav_Uploads'.tr()),
+  //       BottomNavigationBarItem(
+  //           icon: Icon(Icons.add_circle_outline_sharp),
+  //           activeIcon: Icon(Icons.add_circle),
+  //           label: 'nav_Cards'.tr()),
+  //       BottomNavigationBarItem(
+  //           icon: Icon(Icons.insights_outlined),
+  //           activeIcon: Icon(Icons.insights_rounded),
+  //           label: 'nav_Insights'.tr()),
+  //       BottomNavigationBarItem(
+  //           icon: Icon(Icons.person_outline),
+  //           activeIcon: Icon(Icons.person),
+  //           label: 'nav_Profile'.tr()),
+  //     ],
+  //     selectedItemColor: const Color(0xFFFFD701),
+  //     unselectedItemColor: Colors.grey[700],
+  //     type: BottomNavigationBarType.fixed,
+  //     showUnselectedLabels: true,
+  //     iconSize: 27,
+  //     elevation: 5,
+  //     selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
+  //     unselectedIconTheme: const IconThemeData(size: 25),
+  //   );
+  // }
 
   // Placeholder for other tabs
   Widget _buildPlaceholderScreen(String title) {

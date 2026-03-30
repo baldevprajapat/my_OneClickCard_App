@@ -7,6 +7,25 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:916119098387:android:17ab41c8a3514713cddbe6",
+        "android_client_info": {
+          "package_name": "com.devexasolutions.oneclickcard"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZzIgM3MSa65EQYGdzm93aw5L4eV1QGWE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:916119098387:android:2e24a014baeea1e2cddbe6",
         "android_client_info": {
           "package_name": "com.example.visiting_card"

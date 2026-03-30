@@ -2,7 +2,7 @@ name: visiting_card
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.0.0+3
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -30,7 +30,7 @@ dependencies:
   smooth_page_indicator: ^1.2.1
   google_fonts: ^6.3.2
   provider: ^6.1.5+1
-  google_maps_flutter: ^2.13.1
+  google_maps_flutter: ^2.14.0
   firebase_core: ^4.1.1
   flutter_secure_storage: ^9.2.4
   shared_preferences: ^2.5.3
@@ -42,36 +42,46 @@ dependencies:
   easy_localization: ^3.0.8
   pinput: ^6.0.1
   webview_flutter: ^4.13.0
-  geolocator: ^14.0.1
+  geolocator: ^14.0.2
   path: ^1.9.1
+  flutter_cashfree_pg_sdk: ^2.2.9+47
+  gallery_saver_plus: ^3.2.9
+  geocoding: ^4.0.0
+  speech_to_text: ^7.3.0
+  uuid: ^4.5.2
+  onesignal_flutter: ^5.4.1
+  flutter_native_splash: ^2.4.7
+
 
   # ❗ (DELETE THIS from your project – this breaks localization)
   # flutter_localization: ^0.3.3
 
 dev_dependencies:
-  flutter_native_splash: ^2.4.0
   flutter_test:
     sdk: flutter
   flutter_launcher_icons: ^0.14.4
   flutter_lints: ^5.0.0
+  change_app_package_name: ^1.5.0
 
 flutter_native_splash:
-  color: "#FCC737"
-  image: assets/icons/light_logo.png
-  image_dark: assets/icons/dark_logo.png
-  color_dark: "#000000"
-  branding: assets/icons/branding1.png
+  color: "#F9F6F3"
+  image: assets/icons/app icon light.jpeg
+
+  image_dark: assets/icons/app icon dark.jpeg
+  color_dark: "#121212"
+  #branding: assets/icons/bottom text.png
   android: true
   ios: true
   android_12:
-    color: "#FCC737"
-    image: assets/icons/light_logo.png
-    image_dark: assets/icons/dark_logo.png
+    color: "#F9F6F3"
+    image: assets/icons/app icon light.jpeg
+    image_dark: assets/icons/app icon dark.jpeg
     color_dark: "#000000"
-    branding: assets/icons/branding1.png
+    #branding: assets/icons/bottom text.png
   android_gravity: center
   ios_content_mode: center
-  android_screen: true
+  #ndroid_screen: true
+
 
 android:
   image: assets/logo.png
@@ -84,11 +94,11 @@ ios:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/icons/app_icons1.png"
+  image_path: "assets/icons/app icon light.jpeg"
   min_sdk_android: 21
   remove_alpha_ios: true
   adaptive_icon_background: "#ffffff"
-  adaptive_icon_foreground: "assets/icons/app_icons1.png"
+  adaptive_icon_foreground: "assets/icons/app icon light.jpeg"
   adaptive_icon_color: "#69247C"
 
 flutter:
@@ -97,14 +107,19 @@ flutter:
 
   assets:
     - assets/icons/mobile-payment.png
-    - assets/icons/v.gif
-    - assets/icons/branding_image.png
     - assets/icons/ripple-yellow.json
-    - assets/icons/app_icons1.png
+    - assets/icons/Talent Search.json
+    - assets/icons/test.json
+    - assets/icons/app icon light.jpeg
     - assets/background-bg.jpg
     - assets/icons/interpretation.png
     - assets/icons/password.png
     - assets/translations/
+    - assets/icons/pulse loader.json
+    - assets/icons/Loading.json
+    - assets/icons/Ok Checked Complete Done Accept Apply.json
+    - assets/icons/Animation Andras 2.json
+    - assets/app tour/
 
   fonts:
     - family: ConcertOne-Regular.ttf

@@ -50,11 +50,6 @@ class _CardPreviewPopupState extends State<CardPreviewPopup>
       textColor: Colors.white,
     );
   }
-
-
-
-
-
   // --- आपका शेयर फ़ंक्शन (यह सही था, इसमें बदलाव नहीं किया) ---
   Future<void> _shareCard() async {
     try {

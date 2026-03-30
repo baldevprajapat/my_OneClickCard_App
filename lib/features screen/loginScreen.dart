@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:visiting_card/SnackbarPro/app_snackbar.dart';
 import 'package:visiting_card/services/api_service.dart';
 import 'otp_Screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,6 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     // 2. API Call
     final response = await _apiService.sendOtp(mobileNumber);
+    //_apiService.sendOtp(phone, mode: 'register'); // ye baad m jarurat per change
 
     setState(() {
       _isLoading = false;
@@ -56,12 +58,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          // PHP success mein 'message' bhej raha hai
-          content: Text(response['message'] ?? 'OTP Sent Successfully!'),
-          backgroundColor: Colors.green,
-        ),
+      AppSnackBar.show(
+        context,
+        message: response['message'] ?? 'OTP Sent Successfully!',
+        type: ContentType.success,
       );
 
       Navigator.push(
@@ -80,11 +80,10 @@ class _LoginScreenState extends State<LoginScreen> {
       // ✅ CHANGE 4: PHP error message 'error' key mein bhej raha hai
       String errorMessage = response['error'] ?? 'Failed to send OTP';
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(errorMessage),
-          backgroundColor: Colors.red,
-        ),
+      AppSnackBar.show(
+        context,
+        message: errorMessage,
+        type: ContentType.failure,
       );
     }
   }
@@ -166,9 +165,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 15),
                           Text(
-                            'Welcome to DigiCard'.tr(),
+                            'Welcome to OneClickCard'.tr(),
                             style: TextStyle(
-                              fontSize: 25,
+                              fontSize: 20.0,
                               fontWeight: FontWeight.bold,
                               color: Colors.black87,
                             ),
@@ -176,9 +175,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           const SizedBox(height: 12,),
 
                           const Text(
-                            'OTP Verification',
+                            'Mobile Verification',
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 18,
                               fontWeight: FontWeight.w600,
                               color: Colors.black87,
                             ),

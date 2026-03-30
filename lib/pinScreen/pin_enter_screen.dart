@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:pinput/pinput.dart';
 import 'package:flutter/services.dart';
-import 'package:visiting_card/features%20screen/update_pin.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:visiting_card/SnackbarPro/app_snackbar.dart';
+//import 'package:visiting_card/features%20screen/update_pin.dart';
 import 'package:visiting_card/pinScreen/encryptionPin.dart';
 import 'package:visiting_card/pinScreen/pinReset.dart';
+import 'package:visiting_card/services/api_service.dart';
 
 class PinEnterScreen extends StatefulWidget {
   const PinEnterScreen({Key? key}) : super(key: key);
@@ -20,6 +23,8 @@ class _PinEntryScreenState extends State<PinEnterScreen> {
 
   // SERVICE INSTANCE ADDED
   final PinService _pinService = PinService();
+  final ApiService _apiService = ApiService(); // ✅ Added
+  bool _isLoading = false; // ✅ Added
 
   @override
   void dispose() {
@@ -27,39 +32,62 @@ class _PinEntryScreenState extends State<PinEnterScreen> {
     super.dispose();
   }
 
-  // <--- 3. VERIFICATION LOGIC ADDED
+  // ✅ UPDATED: Verification Logic (Local + API Backup)
   void _verifyPin(String inputPin) async {
-    // A. Stored PIN ko secure storage se read karein
-    String? storedPin = await _pinService.readPin();
+    setState(() { _isLoading = true; });
 
-    if (!mounted) return;
+    try {
+      // 1. SharedPreferences se Token aur Local PIN uthao
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      String? token = prefs.getString('auth_token');
 
-    // B. Check karein match hota hai ya nahi
-    if (storedPin == inputPin) {
-      // SUCCESS: Home Screen par bhejein
-      Navigator.pushReplacementNamed(context, '/home');
-    } else {
-      // ERROR: Galat PIN
-      HapticFeedback.heavyImpact(); // Vibration for error
-      _pinController.clear(); // Field clear karein
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Incorrect PIN. Please try again."),
-          backgroundColor: Colors.red,
-          duration: Duration(seconds: 1),
-        ),
-      );
+      // A. Pehle Local Secure Storage se read karein (Fastest)
+      String? storedPin = await _pinService.readPin();
+
+      // ✅ STEP 1: Local Match Check
+      if (storedPin != null && storedPin == inputPin) {
+        HapticFeedback.mediumImpact(); // Success vibration
+        if (!mounted) return;
+        Navigator.pushReplacementNamed(context, '/home');
+        return;
+      }
+
+      // ✅ STEP 2: Agar Local Fail ho jaye, toh API (Database) se verify karein
+      if (token != null) {
+        // Hum same createPin API use kar rahe hain verification ke liye
+        final response = await _apiService.createPin(token, inputPin, inputPin);
+
+        if (response['status'] == true) {
+          // Database mein sahi hai! Ab isey local save kar lo future ke liye
+          await _pinService.savePin(inputPin); // Local save for offline access
+          await prefs.setBool('is_pin_set', true);
+
+          HapticFeedback.mediumImpact();
+          if (!mounted) return;
+          Navigator.pushReplacementNamed(context, '/home');
+        } else {
+          // Database mein bhi galat hai
+          _handlePinError();
+        }
+      } else {
+        _handlePinError();
+      }
+    } catch (e) {
+      _handlePinError();
+    } finally {
+      if (mounted) setState(() { _isLoading = false; });
     }
   }
-
-  // <--- 4. FORGOT PIN LOGIC ADDED (Optional)
-  // void _handleForgotPin() async {
-  //   // Logout Logic: Agar PIN bhul gaye to wapas Login karwana padega
-  //   // Iske liye stored data clear karna padega
-  //   await _pinService.deletePin(); // PinService me delete logic hona chahiye
-  //   if(!mounted) return;
-  //   Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-  // }
+// ✅ Common Error Handler (Aapka Haptic Feedback yahan hai)
+  void _handlePinError() {
+    HapticFeedback.heavyImpact(); // 📳 Aapka Heavy Vibration
+    _pinController.clear();
+    AppSnackBar.show(
+      context,
+      message: "Incorrect PIN. Please try again.",
+      type: ContentType.failure,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -185,9 +213,7 @@ class _PinEntryScreenState extends State<PinEnterScreen> {
                           },
                           // 2. Jab PIN complete ho jaye, thodi heavy vibration de sakte hain
                           onCompleted: (pin) {
-                            // _verifyPin(pin); // Function call kar rahe hain jis se autamatic login hota hain
-                            // Yaha aapka submit logic aayega
-                            print("Completed: $pin");
+                            HapticFeedback.mediumImpact();
                           },
                           // Custom character for obfuscation (optional)
                           obscuringWidget: Container(
@@ -260,7 +286,7 @@ class _PinEntryScreenState extends State<PinEnterScreen> {
                             onPressed: () {
                               // Validate returns true if the form is valid, or false otherwise.
                               if (_formKey.currentState!.validate()) {
-                               // HapticFeedback.mediumImpact();
+                                 HapticFeedback.mediumImpact();
                                 _verifyPin(_pinController.text);
                                 // TODO: Add your actual PIN verification logic here later
                               }

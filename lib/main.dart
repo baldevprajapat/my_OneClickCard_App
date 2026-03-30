@@ -1,12 +1,15 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:io'; // 👈 Ye import zaroori hai
 import 'package:flutter/material.dart';
+import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visiting_card/features%20screen/profile_form.dart';
 import 'package:visiting_card/features%20screen/Setpin_screen.dart';
 import 'package:visiting_card/features%20screen/card_profile_Form.dart';
 import 'package:visiting_card/features%20screen/loginScreen.dart';
 import 'package:visiting_card/pinScreen/pin_enter_screen.dart';
+import 'package:visiting_card/screens/onboarding_screen.dart';
 import 'package:visiting_card/screens/splash_screen.dart';
 import 'package:visiting_card/screens/home_screen.dart';  // easy localization
 import 'package:flutter/services.dart';
@@ -16,17 +19,31 @@ import 'package:provider/provider.dart'; // <-- NEW: Add this
 
 void main() async {
   // 👇 STEP 1: Ye line add karo (Sabse pehli line honi chahiye bypass)
-  HttpOverrides.global = MyHttpOverrides();
+  if (kDebugMode) {
+    HttpOverrides.global = MyHttpOverrides();
+  }
 
   WidgetsFlutterBinding.ensureInitialized();
   await EasyLocalization.ensureInitialized(); // 👈 Init karein
+  await Firebase.initializeApp();
   // स्टेटस बार को ट्रांसपेरेंट बनाने के लिए
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.dark,
   ));
+
+  // 🔥 NEW CHANGE: OneSignal Initialization Start
+  if (kDebugMode) {
+    OneSignal.Debug.setLogLevel(OSLogLevel.verbose); // Sirf debug mode mein logs dikhayega
+  }
+
+  OneSignal.initialize("e1fd2d5c-4f05-49fc-88eb-06d75577f004");
+
+  // OS Permission Request (Optional: Aap chahein to isko hata kar sirf Toggle par rakh sakte hain)
+  OneSignal.Notifications.requestPermission(true);
+  // 🔥 NEW CHANGE: OneSignal Initialization End
+
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
   runApp(
     EasyLocalization(
       supportedLocales:[Locale('en'), Locale('hi')], // 👈 Languages
@@ -84,6 +101,18 @@ class _Visiting_CardState extends State<Visiting_Card> {
       }
       // ✅ NEW FUNCTION END
 
+      Future<Widget> decideFirstScreen() async {
+        SharedPreferences prefs = await SharedPreferences.getInstance();
+        bool seen = prefs.getBool('onboarding_seen') ?? false;
+
+        if (!seen) {
+          return const OnboardingScreen();
+        }
+
+        return const SplashScreen();
+      }
+
+
       @override
   Widget build(BuildContext context) {
         // CHANGE 2: MaterialApp को Consumer में लपेटें
@@ -121,24 +150,45 @@ class _Visiting_CardState extends State<Visiting_Card> {
           themeMode: _themeMode,
           // 👇 STEP 3: Home ko FutureBuilder se Badalo
           // 🔄 CHANGED: Pehle yaha 'home: const SplashScreen()' tha
+
           home: FutureBuilder(
-            future: checkLoginStatus(), // Upar wala function call kiya
+            future: decideFirstScreen(),
             builder: (context, snapshot) {
 
-              // Jab tak check ho raha hai, tab tak Splash Screen dikhao
+              // Jab tak decision ho raha hai
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const SplashScreen();
               }
 
-              // Check complete hone ke baad sahi screen dikhao
+              // Decision ke baad
               if (snapshot.hasData) {
                 return snapshot.data as Widget;
               }
 
-              // Fallback (Agar kuch gadbad ho)
-              return const LoginScreen();
+              // Fallback
+              return const SplashScreen();
             },
           ),
+
+
+          // home: FutureBuilder(
+          //   future: checkLoginStatus(), // Upar wala function call kiya
+          //   builder: (context, snapshot) {
+          //
+          //     // Jab tak check ho raha hai, tab tak Splash Screen dikhao
+          //     if (snapshot.connectionState == ConnectionState.waiting) {
+          //       return const SplashScreen();
+          //     }
+          //
+          //     // Check complete hone ke baad sahi screen dikhao
+          //     if (snapshot.hasData) {
+          //       return snapshot.data as Widget;
+          //     }
+          //
+          //     // Fallback (Agar kuch gadbad ho)
+          //     return const LoginScreen();
+          //   },
+          // ),
 
           // // Routes (screen mapping)
           routes: {

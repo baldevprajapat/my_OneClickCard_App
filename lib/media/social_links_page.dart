@@ -2,26 +2,44 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:visiting_card/SnackbarPro/app_snackbar.dart';
+import 'package:visiting_card/services/api_service.dart';
 
 // एक मॉडल क्लास जो सोशल लिंक की जानकारी रखती है।
 class SocialLink {
+  final String? id;
   final String label;
   final IconData icon;
   String url;
+  String originalUrl;
   final TextEditingController controller;
+  final String cardId; // change
 
   SocialLink({
+    this.id,
     required this.label,
     required this.icon,
     required this.url,
+    required this.originalUrl,
     required this.controller,
+    required this.cardId,
   });
 }
+// Enum helper
+enum ContentTypes { success, failure, warning, info }
 
-// this page are open social media links and use in input
-// functionality
 class SocialLinksPage extends StatefulWidget {
-  const SocialLinksPage({super.key});
+  final String? selectedCardId; // 🔴 CHANGE
+  final List<dynamic>? apiLinks;
+  final VoidCallback onRefresh;
+
+
+  const SocialLinksPage({
+    super.key,
+    required this.selectedCardId, // 🔴 CHANGE
+    this.apiLinks,
+    required this.onRefresh,
+  });
 
   @override
   State<SocialLinksPage> createState() => _SocialLinksPageState();
@@ -30,54 +48,122 @@ class SocialLinksPage extends StatefulWidget {
 class _SocialLinksPageState extends State<SocialLinksPage> {
   // Manage all social links in a list)
   late List<SocialLink> socialLinks;
+  List<SocialLink> _filteredLinks = []; // 🔴 CHANGE
+
 
   // new link add and control
   final newLabelController = TextEditingController();
   final newLinkController = TextEditingController();
   String? selectedNewIconLabel; // ड्रॉपडाउन के लिए चयनित लेबल
+  bool _isSaving = false;
+
 
   // Available social media options for adding new links
   // adding new links in list
   final Map<String, IconData> availableIcons = {
     'YouTube'.tr(): FontAwesomeIcons.youtube,
     'Snapchat'.tr(): FontAwesomeIcons.snapchat,
-    'Pinterest'.tr(): FontAwesomeIcons.pinterest,
     'Website'.tr(): FontAwesomeIcons.link,
     'LinkedIn'.tr(): FontAwesomeIcons.linkedin,
     'Twitter'.tr(): FontAwesomeIcons.twitter,
+    'Facebook'.tr(): FontAwesomeIcons.facebook,
+    'Instagram'.tr(): FontAwesomeIcons.squareInstagram,
+    'Whatsapp'.tr(): FontAwesomeIcons.squareWhatsapp,
+    'Telegram'.tr(): FontAwesomeIcons.telegram,
   };
 
   @override
   void initState() {
     super.initState();
-    // default link intialization
-    socialLinks = [
-      SocialLink(
-        label: 'Facebook'.tr(),
-        icon: FontAwesomeIcons.facebook,
-        url: '',
-        controller:  TextEditingController(),
-      ),
-      SocialLink(
-        label: 'Instagram'.tr(),
-        icon: FontAwesomeIcons.squareInstagram,
-        url: '',
-        controller:  TextEditingController(),
-      ),
-      SocialLink(
-        label: 'Whatsapp'.tr(),
-        icon: FontAwesomeIcons.squareWhatsapp,
-        url: '',
-        controller:  TextEditingController(),
-      ),
-      SocialLink(
-        label: 'Telegram'.tr(),
-        icon: FontAwesomeIcons.telegram,
-        url: '',
-        controller:  TextEditingController(),
-      ),
-    ];
+    _initializeLinks(); // 🎉 CHANGE: Moved logic to function
   }
+
+  @override
+  void didUpdateWidget(covariant SocialLinksPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 🎉 CHANGE: Refresh if card or API data changes
+    if (oldWidget.selectedCardId != widget.selectedCardId ||
+        oldWidget.apiLinks != widget.apiLinks) {
+      _initializeLinks();
+    }
+  }
+
+  // 🎉 CHANGE: Logic to merge Default links with API links
+  void _initializeLinks() {
+    String currentCardId = widget.selectedCardId ?? '';
+
+    // 1. Create Default Empty Links
+    List<SocialLink> defaults = [];
+
+    // 2. Map API Data
+    if (widget.apiLinks != null && widget.apiLinks!.isNotEmpty) {
+      for (var apiItem in widget.apiLinks!) {
+        String platform = apiItem['platform'] ?? '';
+        String url = apiItem['url'] ?? '';
+        String id = apiItem['id'].toString();
+
+        String matchedLabel = platform;
+        IconData matchedIcon = FontAwesomeIcons.link;
+        // Case-insensitive check karte hain map keys ke sath
+        for (var key in availableIcons.keys) {
+          if (key.toLowerCase() == platform.toLowerCase()) {
+            matchedLabel = key; // Sahi spelling (Jo Map main hai) use karein
+            matchedIcon = availableIcons[key]!;
+            break;
+          }
+        }
+
+        // Check if this platform exists in defaults
+        int existingIndex = defaults.indexWhere((l) => l.label.toLowerCase() == platform.toLowerCase());
+
+        if (existingIndex != -1) {
+          // Update Default Link
+          defaults[existingIndex] = SocialLink(
+            id: id,
+            // label: defaults[existingIndex].label,
+            // icon: defaults[existingIndex].icon,
+            label: matchedLabel, // 😎 Updated label use karein
+            icon: matchedIcon,
+            url: url,
+            originalUrl: url,
+            controller: TextEditingController(text: url), // Set Text
+            cardId: currentCardId,
+          );
+        } else {
+          // Add New Custom Link from API (e.g., YouTube)
+          IconData icon = availableIcons[platform] ?? FontAwesomeIcons.link;
+          defaults.add(SocialLink(
+            id: id,
+            // label: platform,
+            // icon: icon,
+            label: matchedLabel,
+            icon: matchedIcon,
+            url: url,
+            originalUrl: url,
+            controller: TextEditingController(text: url),
+            cardId: currentCardId,
+          ));
+        }
+      }
+    }
+
+    setState(() {
+      socialLinks = defaults;
+      _filterLinks();
+    });
+  }
+
+  // 🔴 CHANGE: filter social links by selected card
+  void _filterLinks() {
+    setState(() {
+      _filteredLinks = socialLinks.where((link) {
+        return widget.selectedCardId == null
+            ? true
+            : link.cardId == widget.selectedCardId;
+      }).toList();
+    });
+  }
+
 
   @override
   void dispose() {
@@ -97,8 +183,10 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
       uri = Uri.parse(url);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Invalid URL: $url')),
+        AppSnackBar.show(
+          context,
+          message: 'Invalid URL: $url',
+          type: ContentType.failure,
         );
       }
       return;
@@ -108,8 +196,10 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       // अगर लिंक ओपन नहीं हो पाता है तो यूज़र को मैसेज दिखाएं।
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sorry link, are not open : $url')),
+        AppSnackBar.show(
+          context,
+          message: 'Sorry link, are not open : $url',
+          type: ContentType.failure,
         );
       }
     }
@@ -121,94 +211,276 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
 
     if (input.isEmpty) return '';
 
-    switch (link.label) {
-      case 'Whatsapp':
-        final phone = input.replaceAll(RegExp(r'[^\d]'), '');
-        return 'https://wa.me/$phone';
-      case 'Telegram':
-        final username = input.startsWith('@') ? input.substring(1) : input;
-        return 'https://t.me/$username';
-      case 'Facebook':
-        if (input.startsWith('http')) return input;
-        return 'https://facebook.com/$input';
-      case 'Instagram':
-        if (input.startsWith('http')) return input;
-        return 'https://instagram.com/$input';
-      default:
-        if (input.startsWith('http') || input.startsWith('www')) {
-          return input;
-        } else if (availableIcons.containsKey(link.label)) {
-          return 'https://${link.label.toLowerCase()}.com/$input';
-        } else {
-          return 'https://$input';
+    String labelLower = link.label.toLowerCase();
+
+    if (labelLower == 'whatsapp') {
+      // Agar pehle se link hai to wahi return karo
+      if (input.startsWith('http') || input.contains('wa.me')) return input;
+      // Agar sirf number hai, to digits nikal kar link banao
+      final phone = input.replaceAll(RegExp(r'[^\d]'), '');
+      return 'https://wa.me/$phone';
+    }
+    else if (labelLower == 'telegram') {
+      // Telegram Logic Added Here
+      if (input.startsWith('http') || input.contains('t.me')) return input;
+      // Agar username hai (@ hatakar)
+      String cleanInput = input.replaceAll('@', '').trim();
+      return 'https://t.me/$cleanInput';
+    }
+    else if (labelLower == 'facebook') {
+      if (input.startsWith('http')) return input;
+      return 'https://facebook.com/$input';
+    }
+    else if (labelLower == 'instagram') {
+      if (input.startsWith('http')) return input;
+      return 'https://instagram.com/$input';
+    }
+    else if (labelLower == 'youtube') {
+      if (input.startsWith('http')) return input;
+      return 'https://youtube.com/$input';
+    }
+    else if (labelLower == 'twitter') {
+      if (input.startsWith('http')) return input;
+      return 'https://twitter.com/$input';
+    }
+
+    // Default logic for Website etc.
+    if (input.startsWith('http') || input.startsWith('www')) {
+      return input.startsWith('www') ? 'https://$input' : input;
+    } else {
+      // Check if custom platform name matches standard domains
+      if (availableIcons.containsKey(link.label)) {
+        return 'https://${link.label.toLowerCase()}.com/$input';
+      }
+      return 'https://$input';
+    }
+  }
+  //   switch (link.label) {
+  //     case 'Whatsapp':
+  //       final phone = input.replaceAll(RegExp(r'[^\d]'), '');
+  //       return 'https://wa.me/$phone';
+  //     case 'Facebook':
+  //       if (input.startsWith('http')) return input;
+  //       return 'https://facebook.com/$input';
+  //     case 'Instagram':
+  //       if (input.startsWith('http')) return input;
+  //       return 'https://instagram.com/$input';
+  //     default:
+  //       if (input.startsWith('http') || input.startsWith('www')) {
+  //         return input;
+  //       } else if (availableIcons.containsKey(link.label)) {
+  //         return 'https://${link.label.toLowerCase()}.com/$input';
+  //       } else {
+  //         return 'https://$input';
+  //       }
+  //   }
+  // }
+
+  void _showProfessionalSnackBar({required String message, required ContentTypes type}) {
+    // Colors based on type
+    Color bgColor;
+    IconData icon;
+
+    switch (type) {
+      case ContentTypes.success:
+        bgColor = Colors.green.shade600;
+        icon = Icons.check_circle_outline;
+        break;
+      case ContentTypes.failure:
+        bgColor = Colors.red.shade600;
+        icon = Icons.error_outline;
+        break;
+      case ContentTypes.warning:
+        bgColor = Colors.orange.shade800;
+        icon = Icons.warning_amber_rounded;
+        break;
+      case ContentTypes.info:
+        bgColor = Colors.blueGrey;
+        icon = Icons.info_outline;
+        break;
+    }
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar(); // Hide previous if any
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(icon, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: bgColor,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
+        duration: const Duration(seconds: 2),
+        elevation: 4,
+      ),
+    );
+  }
+
+
+  //save link button
+  void _saveLinks() async {
+    if (widget.selectedCardId == null) return;
+
+    setState(() => _isSaving = true);
+
+    int updatedCount = 0;
+    int addedCount = 0;
+    int errorCount = 0;
+
+    // To track if we actually tried to save anything
+    bool attemptMade = false;
+
+    // snackbar add karna hain .........................................................
+    for (var link in socialLinks) {
+      String formattedUrl = _getFormattedUrl(link);
+
+      // Skip empty URLs
+      if (formattedUrl.isEmpty) continue;
+
+      if (link.id != null) {
+        // 👌 CHANGE: Check if URL actually changed
+        if (formattedUrl == link.originalUrl) {
+          // No change detected, skip API call
+          continue;
         }
+
+        attemptMade = true; // We are trying to save something
+
+        final response = await ApiService.updateSocialLink(
+            link.id!,
+            link.label,
+            formattedUrl
+        );
+
+        if (response['status'] == true) {
+          updatedCount++;
+          link.originalUrl = formattedUrl; // Update local state so it matches DB
+        } else {
+          errorCount++;
+        }
+      }
+
+      // CASE 2: New Link (No ID) -> Call Add API
+      else {
+        attemptMade = true;
+
+        final response = await ApiService.addSocialLink(
+            widget.selectedCardId!,
+            link.label,
+            formattedUrl
+        );
+
+        if (response['status'] == true) {
+          addedCount++;
+          link.originalUrl = formattedUrl; // Update local state
+        } else {
+          errorCount++;
+        }
+      }
+    }
+
+    setState(() => _isSaving = false);
+
+    if (!attemptMade) {
+      // Check if there are valid links at all
+      bool hasAnyLinks = socialLinks.any((l) => _getFormattedUrl(l).isNotEmpty);
+
+      if (hasAnyLinks) {
+        _showProfessionalSnackBar(
+          message: 'Your links are already saved.'.tr(),
+          type: ContentTypes.success, // or Info
+        );
+      } else {
+        _showProfessionalSnackBar(
+          message: 'Enter a link to save.'.tr(),
+          type: ContentTypes.info,
+        );
+      }
+      return;
+    }
+
+    // 2. Success Scenario
+    if ((updatedCount > 0 || addedCount > 0) && errorCount == 0) {
+      widget.onRefresh();
+
+      String msg;
+      int total = updatedCount + addedCount;
+      if (total == 1) {
+        msg = '1 link updated successfully!'.tr();
+      } else {
+        msg = '$total links updated successfully!'.tr();
+      }
+
+      _showProfessionalSnackBar(
+        message: msg,
+        type: ContentTypes.success,
+      );
+    }
+    // 3. Mixed Scenario (Some success, some fail)
+    else if ((updatedCount > 0 || addedCount > 0) && errorCount > 0) {
+      widget.onRefresh();
+      _showProfessionalSnackBar(
+        message: 'Saved some, but $errorCount failed.'.tr(),
+        type: ContentTypes.warning,
+      );
+    }
+    // 4. Total Failure
+    else if (errorCount > 0) {
+      _showProfessionalSnackBar(
+        message: 'Failed to save changes. Please try again.'.tr(),
+        type: ContentTypes.failure,
+      );
     }
   }
 
-  // links save function............
-  void _saveLinks() {
-    for (var link in socialLinks) {
-      link.url = _getFormattedUrl(link);
-      debugPrint('Saved ${link.label}: ${link.url}');
-    }
+  // 🗑️ CHANGE: Helper to delete link
+  void _deleteLink(SocialLink link) async {
+    // Case 1: Link has an ID (Saved on Server)
+    if (link.id != null) {
+      // Call API
+      final response = await ApiService.deleteItem(link.id!, 'social');
 
-    // snackbar..............
-    ScaffoldMessenger.of(context).showSnackBar(
-       SnackBar(
-         content: Row(
-           children: [
-             Icon(Icons.check_circle_outline_rounded, color: Colors.green),
-             SizedBox(width: 8),
-             Text("links are saved!".tr(),
-                 style: TextStyle(
-                   color: Colors.green,
-                   fontSize: 16,
-                   fontWeight: FontWeight.w600,
-                 )),
-           ],
-         ),
-        backgroundColor:  Color(0x3FFFD700),
-        elevation: 0,
-        behavior: SnackBarBehavior.floating,
-        //margin: const EdgeInsets.all(16),
-         margin: const EdgeInsets.symmetric(horizontal: 15, vertical: 70),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
-         duration: const Duration(seconds: 1),
-       ),
-    );
+      if (response['status'] == true) {
+        setState(() {
+          socialLinks.removeWhere((item) => item.label == link.label);
+          _filterLinks();
+        });
+        _showProfessionalSnackBar(message: '${link.label} link deleted.', type: ContentTypes.success);
+        widget.onRefresh(); // Sync with parent
+      } else {
+        _showProfessionalSnackBar(message: response['message'] ?? 'Failed to delete', type: ContentTypes.failure);
+      }
+    }
+    // Case 2: Link is Local only (Not saved yet)
+    else {
+      setState(() {
+        link.controller.dispose();
+        socialLinks.removeWhere((item) => item.label == link.label);
+        _filterLinks();
+      });
+      _showProfessionalSnackBar(message: '${link.label} link removed locally', type: ContentTypes.info);
+    }
   }
 
   /// सोशल मीडिया इनपुट फ़ील्ड के लिए एक रियूज़ेबल विजेट।
   Widget _buildSocialLinkField(SocialLink link) {
     final formattedUrl = _getFormattedUrl(link);
-
-    // // WhatsApp और Telegram के लिए डीप लिंक लॉजिक
-    // if (link.label == 'Whatsapp') {
-    //   // फ़ोन नंबर से केवल अंक निकालें और wa.me लिंक बनाएं
-    //   String phoneNumber = link.controller.text.replaceAll(RegExp(r'[^\d]'), '');
-    //   fullLink = 'https://wa.me/$phoneNumber';
-    // } else if (link.label == 'Telegram') {
-    //   // यूज़रनेम से @ हटाकर t.me लिंक बनाएं
-    //   String username = link.controller.text.startsWith('@') ? link.controller.text.substring(1) : link.controller.text;
-    //   fullLink = 'https://t.me/$username';
-    // } else if (link.label == 'Facebook' && !link.controller.text.startsWith('http')) {
-    //   // अगर यूज़रनेम डाला है तो उसे लिंक में बदलें
-    //   fullLink = 'https://facebook.com/${link.controller.text}';
-    // }
-    // // अन्य सोशल मीडिया के लिए, अगर http से शुरू नहीं होता है तो उसे प्रीपेंड करें
-    // else if (!link.controller.text.startsWith('http') &&
-    //     !link.controller.text.startsWith('www.') &&
-    //     link.label != 'Whatsapp' && // WhatsApp पहले से हैंडल है
-    //     link.label != 'Telegram') { // Telegram पहले से हैंडल है
-    //   // यह अनुमान लगाता है कि यह एक डोमेन या यूज़रनेम हो सकता है
-    //   // आप इसे और विशिष्ट बना सकते हैं यदि आवश्यक हो
-    //   if (availableIcons.containsKey(link.label) && link.label != 'Website') {
-    //     fullLink = 'https://${link.label.toLowerCase()}.com/${link.controller.text}';
-    //   }
-    // }
-
+    bool hasText = link.controller.text.isNotEmpty;
 // cards list for social media links
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 2.0),
@@ -219,9 +491,7 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         // InkWell से पूरे कार्ड को टैप करने योग्य बनाएं
         child: InkWell(
-          onTap: formattedUrl.isNotEmpty
-              ? () => _launchUrl(formattedUrl)
-              : null,
+          onTap: hasText ? () => _launchUrl(_getFormattedUrl(link)) : null,
           borderRadius: BorderRadius.circular(12), // कार्ड के किनारों से मेल खाता है
           child: Stack(
             children: [
@@ -248,9 +518,7 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
                       ),
                       child: IconButton(
                         icon: Icon(link.icon, size: 35),
-                        onPressed: formattedUrl.isNotEmpty
-                            ? () => _launchUrl(formattedUrl)
-                            : null,
+                        onPressed: hasText ? () => _launchUrl(_getFormattedUrl(link)) : null,
                       ),
                     ),
 
@@ -308,20 +576,28 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
                   ],
                 ),
               ),
-                // remove button only new links allows
-              if (!['Facebook', 'Instagram', 'Whatsapp', 'Telegram'].contains(link.label))
                 Positioned(
                   top: 0,
                   right: 0,
                   child: IconButton(
                     icon: const Icon(Icons.delete_forever, color: Colors.red, size: 22),
                     onPressed: () {
-                      setState(() {
-                        link.controller.dispose();
-                        socialLinks.removeWhere((item) => item.label == link.label);
-                      });
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('${link.label} link are removed')),
+                      showDialog(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text("Delete Link"),
+                            content: Text("Are you sure you want to Delete ${link.label}?"),
+                            actions: [
+                              TextButton(child: const Text("Cancel"), onPressed: () => Navigator.pop(ctx)),
+                              TextButton(
+                                  child: const Text("Delete", style: TextStyle(color: Colors.red)),
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    _deleteLink(link); // Call delete function
+                                  }
+                              ),
+                            ],
+                          )
                       );
                     },
                     tooltip: 'Delete ${link.label}',
@@ -356,7 +632,7 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
                   SizedBox(width: 8),
                   Text('Add New link'.tr(),
                     style: TextStyle(
-                      fontSize: 20,
+                        fontSize: 20,
                         fontWeight: FontWeight.bold),
                   ),
                 ],
@@ -434,7 +710,7 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
               ),
               actions: <Widget>[
                 TextButton(
-                  child: Text('Cancel'.tr(), style: TextStyle(color: Colors.grey)),
+                  child: Text('Cancel'.tr(), style: const TextStyle(color: Colors.grey)),
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
@@ -444,7 +720,7 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
                     backgroundColor: Colors.yellow.shade700,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: Text('Adds'.tr(), style: TextStyle(color: Colors.black)),
+                  child: Text('Adds'.tr(), style: const TextStyle(color: Colors.black)),
                   onPressed: () {
                     _addNewLink();
                     Navigator.of(context).pop();
@@ -459,11 +735,14 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
   }
 
   // new inks in adding list............
-  void _addNewLink() {
+  void _addNewLink() async {
     if (newLabelController.text.isEmpty || newLinkController.text.isEmpty || selectedNewIconLabel == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill all fields')),
-      );
+      _showProfessionalSnackBar(message: 'Please fill all fields', type: ContentTypes.warning);
+      return;
+    }
+
+    if (widget.selectedCardId == null) {
+      _showProfessionalSnackBar(message: 'Please select a card first', type: ContentTypes.warning);
       return;
     }
 
@@ -471,20 +750,33 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
     final newLabel = newLabelController.text.trim();
     final newLink = newLinkController.text.trim();
 
+    // Call API
+    final response = await ApiService.addSocialLink(
+        widget.selectedCardId!,
+        newLabel,
+        newLink
+    );
+
     setState(() {
       socialLinks.add(
         SocialLink(
           label: newLabel,
           icon: newIcon,
           url: newLink,
-          controller: TextEditingController(text: newLink),
+          originalUrl: newLink,
+          controller:
+          TextEditingController(text: newLinkController.text.trim()),
+          cardId: widget.selectedCardId!,
         ),
       );
+      _filterLinks();
     });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$newLabel link added')),
-    );
+    if (response['status'] == true) {
+      _showProfessionalSnackBar(message: '$newLabel added successfully!', type: ContentTypes.success);
+      widget.onRefresh(); // Refresh list from server
+    } else {
+      _showProfessionalSnackBar(message: response['message'] ?? 'Failed to add link', type: ContentTypes.failure);
+    }
   }
 
   @override
@@ -531,9 +823,9 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.only(top: 10.0, bottom: 20.0),
-                itemCount: socialLinks.length,
-                itemBuilder: (context, index) {
-                  return _buildSocialLinkField(socialLinks[index]);
+                itemCount:  _filteredLinks.length,
+                itemBuilder:(context, index) {
+                  return _buildSocialLinkField(_filteredLinks[index]);
                 },
               ),
             ),
@@ -542,7 +834,7 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
             Padding(
               padding: const EdgeInsets.all(1.0),
               child: ElevatedButton(
-                onPressed: _saveLinks,
+                onPressed: _isSaving ? null : _saveLinks, // 😎 CHANGE: Disable if saving
                 style: ElevatedButton.styleFrom(
                   backgroundColor:  Color(0xFFFFD700),
                   minimumSize: const Size(double.infinity, 40), // full width
@@ -567,3 +859,4 @@ class _SocialLinksPageState extends State<SocialLinksPage> {
     );
   }
 }
+

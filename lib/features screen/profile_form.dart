@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart'; // Token lene ke liye
 import 'package:visiting_card/services/api_service.dart'; // Apni ApiService file import karein
@@ -15,6 +17,7 @@ class profileForm extends StatefulWidget {
   @override
   State<profileForm> createState() => _profileFormState();
 }
+enum ContentType {success, failure, warning, info}
 
 class _profileFormState extends State<profileForm> {
   final _formKey = GlobalKey<FormState>();
@@ -70,8 +73,10 @@ class _profileFormState extends State<profileForm> {
 
       if (token == null) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Session Expired. Please Login Again."), backgroundColor: Colors.red),
+        showProSnackBar(
+          context,
+          message: "Session Expired. Please Login Again.",
+          type: ContentType.failure,
         );
 
         // ✅ CHANGED: Agar token nahi hai to Login screen par bhejein
@@ -99,17 +104,80 @@ class _profileFormState extends State<profileForm> {
       // 6. Handle Response
       if (response['status'] == true || response['status'] == 'success') {
         // Success
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(response['message'] ?? "Profile Created!"), backgroundColor: Colors.green),
+        showProSnackBar(
+          context,
+          message: response['message'] ?? "Profile Created!",
+          type: ContentType.success,
         );
         Navigator.pushReplacementNamed(context, "/home");
       } else {
         // Error
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(response['message'] ?? "Failed to save profile"), backgroundColor: Colors.red),
-        );
+       showProSnackBar(context,
+           message: response['message'] ?? "Failed to save profile",
+           type: ContentType.failure);
       }
     }
+  }
+
+  void showProSnackBar(
+      BuildContext context, {
+        required String message,
+        required ContentType type,
+      }) {
+    final config = {
+      ContentType.success: {
+        'color': Colors.green.shade600,
+        'icon': FontAwesomeIcons.circleCheck,
+      },
+      ContentType.failure: {
+        'color': Colors.red.shade600,
+        'icon': FontAwesomeIcons.circleXmark,
+      },
+      ContentType.warning: {
+        'color': Colors.orange.shade700,
+        'icon': FontAwesomeIcons.triangleExclamation,
+      },
+      ContentType.info: {
+        'color': Colors.blueGrey.shade700,
+        'icon': FontAwesomeIcons.circleInfo,
+      },
+    };
+
+    final bgColor = config[type]!['color'] as Color;
+    final icon = config[type]!['icon'] as IconData;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: bgColor,
+          elevation: 2,
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          duration: const Duration(seconds: 2),
+          content: Row(
+            children: [
+              FaIcon(icon, color: Colors.white, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
   }
 
   @override
@@ -144,7 +212,7 @@ class _profileFormState extends State<profileForm> {
                     ),
                     IconButton(
                       onPressed: () => Navigator.pushReplacementNamed(context, "/home"),
-                      icon: const Icon(Icons.close, color: Colors.grey),
+                      icon: const Icon(Icons.close, color: Colors.black54),
                     )
                   ],
                 ),
@@ -348,15 +416,15 @@ class _profileFormState extends State<profileForm> {
           fillColor: Colors.grey[50],
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: Colors.grey[200]!),
+            borderSide: BorderSide(color: Colors.grey[300]!, width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: themeColor, width: 1),
+            borderSide: BorderSide(color: themeColor, width: 1.5),
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Colors.redAccent),
+            borderSide: const BorderSide(color: Colors.redAccent, width: 1),
           ),
           focusedErrorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),

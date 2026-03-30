@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Required for TextInputFormatter
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:visiting_card/SnackbarPro/app_snackbar.dart';
 import 'dart:async';
-
 import 'package:visiting_card/screens/storage_service.dart';
 import 'package:visiting_card/services/api_service.dart'; // --- Added: Required for the Timer
 
@@ -27,6 +27,7 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
 
   // ✅ NEW: API Service aur Loading State
   final ApiService _apiService = ApiService();
+  final StorageService _storageService = StorageService();
   bool _isLoading = false;
 
   // --- Added: Timer state variables ---
@@ -39,7 +40,6 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
   void _verifyOtp() async {
     // First validate the form
     if (_formKey.currentState!.validate()) {
-
       // Keyboard chupao
       FocusScope.of(context).unfocus();
 
@@ -49,7 +49,8 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
       });
 
       // ✅ API Call: Verify OTP
-      final response = await _apiService.verifyOtp(widget.mobileNumber, _otpController.text);
+      final response =
+          await _apiService.verifyOtp(widget.mobileNumber, _otpController.text);
 
       // Loading Stop
       setState(() {
@@ -63,6 +64,7 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
         SharedPreferences prefs = await SharedPreferences.getInstance();
         // ✅ Local Storage mein save karo (Session Maintain karne ke liye)
         String token = data['token'];
+        await _storageService.setLoginSuccess(token);
         String userId = data['user_id'].toString();
         //int isSetupCompleted = data['is_setup_completed'];
         await prefs.setString('auth_token', token);
@@ -71,8 +73,10 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
 
         if (!mounted) return;
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Verification Successful!'), backgroundColor: Colors.green),
+        AppSnackBar.show(
+          context,
+          message: 'Verification Successful!',
+          type: ContentType.success,
         );
 
         // Check user type logic
@@ -85,30 +89,20 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
           await prefs.setBool('is_pin_set', false);
           Navigator.pushReplacementNamed(context, '/setpin');
         }
-
       } else {
-        // ❌ AGAR OTP GALAT HAI TOH YAHAN AAYEGA
-        // Yahan Navigation nahi karni hai, sirf Error dikhana hai.
-
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(response['message'] ?? 'Invalid OTP'),
-            backgroundColor: Colors.red, // Laal rang ka error
-          ),
+        AppSnackBar.show(
+          context,
+          message: response['message'] ?? 'Invalid OTP',
+          type: ContentType.failure,
         );
       }
-      //...............
       // ✅ If OTP is valid (6 digits entered)
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Verifying OTP: ${_otpController.text}...'),
-          backgroundColor: Colors.green,
-        ),
+      AppSnackBar.show(
+        context,
+        message: 'Verifying OTP: ${_otpController.text}...',
+        type: ContentType.info,
       );
-
-      // Proceed to next screen only if OTP is valid
-     // Navigator.pushReplacementNamed(context, '/setpin');
     }
   }
 
@@ -137,10 +131,11 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
   // --- Updated: Function to handle the Resend OTP action ---
   // 🔄 UPDATED: Resend OTP Logic in otp_screen.dart
   void _startResendTimer() async {
-
     // UI Feedback
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Requesting new OTP...'), backgroundColor: Colors.blue),
+    AppSnackBar.show(
+      context,
+      message: 'Requesting new OTP...',
+      type: ContentType.info,
     );
 
     // ✅ CHANGE: Ab Resend API call hogi
@@ -148,64 +143,47 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
 
     if (response['status'] == true) {
       // ✅ Success: Timer Start karo
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(response['message'] ?? 'OTP Resent!'), backgroundColor: Colors.green),
+      AppSnackBar.show(
+        context,
+        message: response['message'] ?? 'OTP Resent!',
+        type: ContentType.success,
       );
 
       // Default 60 seconds timer start karo
       _startCountdown(60);
-
-      // setState(() {
-      //   _isTimerActive = true;
-      //   _start = 60; // Timer reset
-      // });
-
-      // // Timer Loop logic...
-      // _timer?.cancel();
-      // _timer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
-      //   if (_start == 0) {
-      //     setState(() { _isTimerActive = false; timer.cancel(); });
-      //   } else {
-      //     setState(() { _start--; });
-      //   }
-      // });
-
     } else {
-      // ❌ ERROR / RATE LIMIT CASE:
+      // ERROR / RATE LIMIT CASE:
       String message = response['message'] ?? '';
 
       // ✅ NEW LOGIC: Check if message contains "wait" (Rate Limit)
       if (message.toLowerCase().contains("wait")) {
-
         // String se number nikalo (e.g. "Please wait 45 seconds" -> 45)
         RegExp regExp = RegExp(r'(\d+)');
         Match? match = regExp.firstMatch(message);
 
         if (match != null) {
           int remainingSeconds = int.parse(match.group(0)!);
-
-          // Yahan hum Red SnackBar NAHI dikhayenge.
           // Seedha button par timer chala denge.
           _startCountdown(remainingSeconds);
 
           // Optional: User ko batane ke liye chhota grey toast/snackbar
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Please wait $remainingSeconds seconds"), backgroundColor: Colors.grey[700], duration: const Duration(seconds: 1)),
+          AppSnackBar.show(
+            context,
+            message: "Please wait $remainingSeconds seconds",
+            type: ContentType.warning,
           );
           return; // Function yahan khatam, niche wala red error nahi chalega
         }
       }
 
       // Agar koi aur Error hai (Server Fail, etc.), toh Red SnackBar dikhao
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(message),
-            backgroundColor: Colors.red
-        ),
+      AppSnackBar.show(
+        context,
+        message: message,
+        type: ContentType.failure,
       );
     }
   }
-  // ---------------------------------------------------------
 
   @override
   void dispose() {
@@ -217,12 +195,13 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
   @override
   void initState() {
     super.initState();
-    yourAsyncFunction();
+   // yourAsyncFunction();
   }
 
-  Future<void> yourAsyncFunction() async {
-    await StorageService().setLoginSuccess();
-  }
+  // Future<void> yourAsyncFunction() async {
+  //   await StorageService().setLoginSuccess();
+  //
+  // }
 
   @override
   Widget build(BuildContext context) {
@@ -246,199 +225,204 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                //  Rounded White Card Container
-                Container(
-                width: double.infinity,
-                constraints: const BoxConstraints(
-                  maxWidth: 400, // Max width for responsiveness
-                ),
-                padding: const EdgeInsets.all(25.0),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFFFFFCF4),
-                      Color(0xFFFDE4BB),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    stops: [0.2, 1.0],
-                  ),
-                  borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withOpacity(0.5),
-                      spreadRadius: 1,
-                      blurRadius: 5.0,
-                      offset: const Offset(0, 0), // subtle shadow
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                  // Icon Section
+                  //  Rounded White Card Container
                   Container(
-                  width: 80,
-                  height: 80,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFFDB1D),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.verified_user_rounded,
-                    color: Colors.black87,
-                    size: 45,
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // Title Text
-                const Text(
-                  'Verify OTP',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // Subtitle Text
-                RichText(
-                  textAlign: TextAlign.center,
-                  text: TextSpan(
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: Colors.grey[600],
+                    width: double.infinity,
+                    constraints: const BoxConstraints(
+                      maxWidth: 400, // Max width for responsiveness
                     ),
-                    children: <TextSpan>[
-                      const TextSpan(
-                          text: 'Enter the 6-digit code sent to\n'),
-                      TextSpan(
-                        text: widget.mobileNumber,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[800],
+                    padding: const EdgeInsets.all(25.0),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [
+                          Color(0xFFFFFCF4),
+                          Color(0xFFFDE4BB),
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        stops: [0.2, 1.0],
+                      ),
+                      borderRadius: BorderRadius.circular(25),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.grey.withOpacity(0.5),
+                          spreadRadius: 1,
+                          blurRadius: 5.0,
+                          offset: const Offset(0, 0), // subtle shadow
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 25),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Icon Section
+                        Container(
+                          width: 80,
+                          height: 80,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFFFDB1D),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.verified_user_rounded,
+                            color: Colors.black87,
+                            size: 45,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
 
-                // OTP Code Label
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'OTP Code',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.black87,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 5),
+                        // Title Text
+                        const Text(
+                          'Verify OTP',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
 
-                // OTP Input Field
-                TextFormField(
-                  controller: _otpController,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(6),
-                  ],
-                  decoration: InputDecoration(
-                    hintText: '000-000',
-                    filled: true,
-                    fillColor: Colors.white70,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                          color: Color(0xFFFFDA14), width: 1.5),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 15, vertical: 12),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter the 6-digit code';
-                    } else if (value.length != 6) {
-                      return 'OTP must be 6 digits';
-                    }
-                    return null;
-                  },
-                  style: const TextStyle(
-                      fontSize: 18, letterSpacing: 5),
-                ),
-                const SizedBox(height: 25),
+                        // Subtitle Text
+                        RichText(
+                          textAlign: TextAlign.center,
+                          text: TextSpan(
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: Colors.grey[600],
+                            ),
+                            children: <TextSpan>[
+                              const TextSpan(
+                                  text: 'Enter the 6-digit code sent to\n'),
+                              TextSpan(
+                                text: widget.mobileNumber,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.grey[800],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 25),
 
-                // Verify OTP Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _verifyOtp, // 🔄 CHANGED: Disable if loading
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.yellow,
-                      foregroundColor: Colors.black87,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      elevation: 1,
-                    ),
-                    child: _isLoading
-                        ? const CircularProgressIndicator(color: Colors.black) // ✅ NEW: Loader
-                        : const Text(
-                      'Verify OTP',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 15),
+                        // OTP Code Label
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'OTP Code',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 5),
 
-                // --- Updated: Resend OTP Link ---
-                TextButton(
-                  // Disable the button if the timer is active
-                  onPressed: _isTimerActive ? null : _startResendTimer,
-                  child: _isTimerActive
-                      ? Text(
-                    // Show the countdown
-                    'Resend OTP in $_start seconds',
-                    style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey[600], // Greyed out text
+                        // OTP Input Field
+                        TextFormField(
+                          controller: _otpController,
+                          keyboardType: TextInputType.number,
+                          textAlign: TextAlign.center,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(6),
+                          ],
+                          decoration: InputDecoration(
+                            hintText: '000-000',
+                            filled: true,
+                            fillColor: Colors.white70,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                  color: Color(0xFFFFDA14), width: 1.5),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 15, vertical: 12),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Please enter the 6-digit code';
+                            } else if (value.length != 6) {
+                              return 'OTP must be 6 digits';
+                            }
+                            return null;
+                          },
+                          style:
+                              const TextStyle(fontSize: 18, letterSpacing: 5),
+                        ),
+                        const SizedBox(height: 25),
+
+                        // Verify OTP Button
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton(
+                            onPressed: _isLoading
+                                ? null
+                                : _verifyOtp, // 🔄 CHANGED: Disable if loading
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.yellow,
+                              foregroundColor: Colors.black87,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              elevation: 1,
+                            ),
+                            child: _isLoading
+                                ? const CircularProgressIndicator(
+                                    color: Colors.black) // ✅ NEW: Loader
+                                : const Text(
+                                    'Verify OTP',
+                                    style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 15),
+
+                        // --- Updated: Resend OTP Link ---
+                        TextButton(
+                          // Disable the button if the timer is active
+                          onPressed: _isTimerActive ? null : _startResendTimer,
+                          child: _isTimerActive
+                              ? Text(
+                                  // Show the countdown
+                                  'Resend OTP in $_start seconds',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.grey[600], // Greyed out text
+                                  ),
+                                )
+                              : Text(
+                                  // Show the normal text
+                                  'Resend OTP',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.yellow[800],
+                                  ),
+                                ),
+                        ),
+                        // ---------------------------------
+                      ],
+                    ),
                   ),
-                )
-                    : Text(
-                // Show the normal text
-                'Resend OTP',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.yellow[800],
-                ),
+                ],
               ),
             ),
-            // ---------------------------------
-            ],
           ),
         ),
-        ],
       ),
-    ),
-    ),
-    ),
-    ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:visiting_card/SnackbarPro/app_snackbar.dart';
 import 'package:visiting_card/pinScreen/encryptionPin.dart';
 import 'package:visiting_card/services/api_service.dart';
 
@@ -33,9 +34,12 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
 
     // Check Matching
     if (_pinController.text != _confirmPinController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('PINs do not match.'), backgroundColor: Colors.red),
+      AppSnackBar.show(
+        context,
+        message: 'PINs do not match.',
+        type: ContentType.failure,
       );
+
       return;
     }
 
@@ -54,8 +58,10 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
 
     if (token == null || token.isEmpty) {
       setState(() { _isLoading = false; });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Authentication Error: Token not found'), backgroundColor: Colors.red),
+      AppSnackBar.show(
+        context,
+        message: 'Authentication Error: Token not found',
+        type: ContentType.failure,
       );
       return;
     }
@@ -75,20 +81,22 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
 
       // ✅ NEW: Save ki PIN ban chuka hai
       SharedPreferences prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('is_pin_set', true); // <--- YE LINE BAHUT ZAROORI HAI
+      await prefs.setBool('is_pin_set', true); // YE LINE BAHUT ZAROORI HAI
+      await prefs.setString('user_pin', _pinController.text);
 
-      // ✅ Success
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('PIN created successfully!'), backgroundColor: Colors.green),
+      AppSnackBar.show(
+        context,
+        message: 'Pin created successfully!',
+        type: ContentType.success,
       );
-
       // Navigate to Next Screen (e.g., Profile Form)
       Navigator.pushReplacementNamed(context, '/form');
-
     } else {
       // ❌ Error
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(response['message'] ?? 'Error saving PIN'), backgroundColor: Colors.red),
+      AppSnackBar.show(
+        context,
+        message: response['message'] ?? 'Error saving PIN',
+        type: ContentType.failure,
       );
     }
   }
